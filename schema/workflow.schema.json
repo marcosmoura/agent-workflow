@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "agent-workflow repository settings (.agents/workflow.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "mainBranch": {
+      "type": "string",
+      "default": "main",
+      "description": "Where specs and roadmap changes are committed."
+    },
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "docsIndex": { "type": "string", "default": "docs/index.md" },
+        "specs": { "type": "string", "default": "docs/specs" },
+        "roadmap": { "type": "string", "default": "docs/roadmap" },
+        "features": { "type": "string", "default": "docs/features" }
+      }
+    },
+    "roadmap": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false }
+      }
+    },
+    "sizing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "simpleTaskTokens": { "type": "integer", "default": 450000 }
+      }
+    },
+    "workers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxParallel": { "type": "integer", "minimum": 1, "default": 3 }
+      }
+    },
+    "worktrees": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dir": { "type": "string", "default": ".worktrees" },
+        "setup": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Commands run from the main checkout after a worktree is created; {worktree} is the worktree's path, {root} the main checkout's."
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gate": {
+          "type": "string",
+          "description": "The lead's check before each code commit. Workers may not run it."
+        },
+        "package": {
+          "type": "string",
+          "description": "Checks of one package; {package} is the package."
+        },
+        "format": { "type": "string", "description": "Formats everything." },
+        "docsOnly": {
+          "type": "string",
+          "description": "Check for a change of docs or config only."
+        },
+        "conditional": {
+          "type": "array",
+          "description": "Extra lead-only checks, each run when its condition matches the change.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["when", "command"],
+            "properties": {
+              "when": { "type": "string" },
+              "command": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "commits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "conventional": { "type": "boolean", "default": true },
+        "specScope": { "type": "string", "default": "spec" }
+      }
+    },
+    "guard": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "deny": {
+          "type": "array",
+          "description": "Extra shell commands the worker may not run.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["pattern", "reason"],
+            "properties": {
+              "pattern": {
+                "type": "string",
+                "description": "JavaScript regular expression matched against the command."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Shown to the worker, with what to run instead."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

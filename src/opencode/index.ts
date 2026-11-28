@@ -1,0 +1,197 @@
+// OpenCode server plugin. It registers the same agents and skills that Claude
+// Code loads from `agents/` and `skills/`, gives the `build` agent the lead
+// brief, and applies the worker shell guard.
+//
+// Only types are imported from `@opencode/plugin`, so the plugin loads without
+// installing its dependencies.
+
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import type { Plugin } from '@opencode/plugin';
+
+import { loadConfig } from '../core/config.ts';
+import { parseFrontmatter } from '../core/frontmatter.ts';
+import { guardWorkerCommand, isWorker } from '../core/guard.ts';
+import { leadBrief } from '../core/lead.ts';
+
+type Options = {
+  /** Agents to remove, such as the built-in `explore`, `general` or `plan`. */
+  disable?: string[];
+  /** Let the lead start only the workflow's subagents. */
+  restrictLead?: boolean;
+  /** The lead agent. Defaults to `build`. */
+  lead?: string;
+};
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const READ_ONLY = new Set(['spec-reviewer', 'reviewer', 'explorer']);
+const SHELL_TOOLS = new Set(['bash', 'shell']);
+
+const expand = (text: string) => text.replaceAll('${CLAUDE_PLUGIN_ROOT}', ROOT);
+
+type Instructions = string | { selected: string; unselected: string } | undefined;
+
+/** Adds `text` before or after an agent's instructions, in their string or `{ selected }` form. */
+function withText(current: Instructions, text: string, at: 'start' | 'end'): Instructions {
+  if (typeof current === 'object') {
+    return { ...current, selected: withText(current.selected, text, at) as string };
+  }
+
+  if (!current) {
+    return text;
+  }
+
+  return at === 'start' ? `${text}\n\n${current}` : `${current}\n\n${text}`;
+}
+
+function readAgents() {
+  const dir = join(ROOT, 'agents');
+
+  return readdirSync(dir)
+    .filter((file) => file.endsWith('.md'))
+    .map((file) => {
+      const { data, body } = parseFrontmatter(readFileSync(join(dir, file), 'utf8'));
+
+      return { id: data.name ?? file.slice(0, -3), data, body: expand(body).trim() };
+    });
+}
+
+function readSkills() {
+  const dir = join(ROOT, 'skills');
+
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => {
+      const path = join(dir, entry.name, 'SKILL.md');
+      const { data, body } = parseFrontmatter(readFileSync(path, 'utf8'));
+
+      return {
+        id: entry.name,
+        name: data.name ?? entry.name,
+        description: data.description,
+        path,
+        content: expand(body).trim(),
+      };
+    });
+}
+
+export default {
+  id: 'agent-workflow',
+  async setup(ctx) {
+    const options = (ctx.options ?? {}) as Options;
+    const lead = options.lead ?? 'build';
+    const loaded = loadConfig(ctx.location.directory);
+    const agents = readAgents();
+    const skills = readSkills();
+
+    await ctx.agent.transform((editor) => {
+      for (const agent of agents) {
+        editor.update(agent.id, (info) => {
+          info.mode = 'subagent';
+
+          if (agent.data.description) {
+            info.description = agent.data.description;
+          }
+
+          if (agent.data.maxTurns && info.steps === undefined) {
+            info.steps = Number(agent.data.maxTurns);
+          }
+
+          // Instructions the user configured for the agent come after its role.
+          info.instructions = withText(info.instructions, agent.body, 'start');
+        });
+      }
+
+      if (editor.get(lead)) {
+        editor.update(lead, (info) => {
+          info.instructions = withText(info.instructions, leadBrief('opencode', loaded), 'end');
+        });
+      }
+
+      for (const id of options.disable ?? []) {
+        editor.remove(id);
+      }
+    });
+
+    await ctx.skill.transform((editor) => {
+      for (const skill of skills) {
+        // The editor takes plain values; the branded types only exist for type checking.
+        editor.add(skill as Parameters<typeof editor.add>[0]);
+      }
+    });
+
+    // Configured permissions, including global ones, are applied after an
+    // agent's own rules, so a plugin rule could be overridden by a broad
+    // `allow`. The evaluate hook runs after every rule instead.
+    const workflowAgents = new Set(agents.map((agent) => agent.id));
+
+    await ctx.permission.hook('evaluate', (event) => {
+      if (event.effect === 'deny' || !event.agent) {
+        return;
+      }
+
+      const deny = (message: string) => {
+        event.effect = 'deny';
+        event.message = `agent-workflow: ${message}`;
+      };
+
+      if (workflowAgents.has(event.agent)) {
+        if (event.action === 'subagent') {
+          deny('subagents never start other agents. Report back to the lead.');
+        } else if (READ_ONLY.has(event.agent) && event.action === 'edit') {
+          deny(`${event.agent} is read-only.`);
+        }
+
+        return;
+      }
+
+      if (event.agent === lead && options.restrictLead && loaded && event.action === 'subagent') {
+        const other = event.resources.find((resource) => !workflowAgents.has(resource));
+
+        if (other) {
+          deny(`the lead starts only the workflow's subagents, not \`${other}\`.`);
+        }
+      }
+    });
+
+    await ctx.tool.hook('execute.before', (event) => {
+      if (!loaded || !SHELL_TOOLS.has(event.tool) || !isWorker(event.agent)) {
+        return;
+      }
+
+      const input = (event.input ?? {}) as {
+        command?: string;
+        background?: boolean;
+        pty?: boolean;
+        wait?: boolean;
+      };
+      const background = input.background === true || input.pty === true;
+      let reason: string | undefined;
+
+      try {
+        reason = guardWorkerCommand(input.command ?? '', background, loaded.config);
+      } catch {
+        // A guard that cannot read the settings must not block every command.
+        return;
+      }
+
+      if (reason) {
+        throw new Error(`agent-workflow guard: ${reason}`);
+      }
+
+      // A shell tool that moves long commands to the background unless told to
+      // wait would push the worker into polling; make it wait.
+      // The input schema is JSON Schema (`properties`) or an Effect struct (`fields`).
+      const schema = event.info?.input as
+        | { properties?: Record<string, unknown>; fields?: Record<string, unknown> }
+        | undefined;
+      const fields = schema?.properties ?? schema?.fields;
+
+      if (fields && 'wait' in fields && input.wait !== true) {
+        event.input = { ...input, wait: true };
+      }
+    });
+  },
+} satisfies Plugin.Plugin;
