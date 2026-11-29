@@ -1,0 +1,260 @@
+// OpenCode server plugin. It registers the same agents and skills that Claude
+// Code loads from `agents/` and `skills/`, gives the `build` agent the lead
+// brief, and applies the worker shell guard.
+//
+// Only types are imported from `@opencode/plugin`, so the plugin loads without
+// installing its dependencies. Bun bundles it into `dist/opencode.js`.
+
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import type { Plugin } from '@opencode/plugin';
+
+import { loadConfig } from '../core/config.ts';
+import { parseFrontmatter } from '../core/frontmatter.ts';
+import { guardWorkerCommand, isWorker } from '../core/guard.ts';
+import { leadBrief } from '../core/lead.ts';
+import { parseOpenCodeModel, resolveProfile, type ResolvedProfile } from '../core/profiles.ts';
+
+type Options = {
+  /** Let the lead start only the workflow's subagents and those in `subagents`. */
+  restrictLead?: boolean;
+  /** The repository's own subagents the lead may also start under `restrictLead`. */
+  subagents?: string[];
+  /** The lead agent. Defaults to `build`. */
+  lead?: string;
+};
+
+/** The plugin's root: the nearest folder above this file that holds `.claude-plugin`. */
+function findRoot(start: string): string {
+  for (let dir = start; ; dir = dirname(dir)) {
+    if (existsSync(join(dir, '.claude-plugin'))) {
+      return dir;
+    }
+
+    if (dirname(dir) === dir) {
+      return start;
+    }
+  }
+}
+
+const ROOT = findRoot(dirname(fileURLToPath(import.meta.url)));
+const READ_ONLY = new Set(['spec-reviewer', 'reviewer', 'explorer']);
+const SHELL_TOOLS = new Set(['bash', 'shell']);
+
+const expand = (text: string) => text.replaceAll('${CLAUDE_PLUGIN_ROOT}', ROOT);
+
+type Instructions = string | { selected: string; unselected: string } | undefined;
+
+/** Adds `text` before or after an agent's instructions, in their string or `{ selected }` form. */
+function withText(current: Instructions, text: string, at: 'start' | 'end'): Instructions {
+  if (typeof current === 'object') {
+    return { ...current, selected: withText(current.selected, text, at) as string };
+  }
+
+  if (!current) {
+    return text;
+  }
+
+  return at === 'start' ? `${text}\n\n${current}` : `${current}\n\n${text}`;
+}
+
+function readAgents() {
+  const dir = join(ROOT, 'agents');
+
+  return readdirSync(dir)
+    .filter((file) => file.endsWith('.md'))
+    .map((file) => {
+      const { data, body } = parseFrontmatter(readFileSync(join(dir, file), 'utf8'));
+
+      return { id: data.name ?? file.slice(0, -3), data, body: expand(body).trim() };
+    });
+}
+
+function readSkills() {
+  const dir = join(ROOT, 'skills');
+
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => {
+      const path = join(dir, entry.name, 'SKILL.md');
+      const { data, body } = parseFrontmatter(readFileSync(path, 'utf8'));
+
+      return {
+        id: entry.name,
+        name: data.name ?? entry.name,
+        description: data.description,
+        path,
+        content: expand(body).trim(),
+      };
+    });
+}
+
+function profileSignature(resolved: ResolvedProfile): string {
+  return JSON.stringify({
+    active: resolved.active,
+    opencode: resolved.opencode,
+    error: resolved.error,
+  });
+}
+
+export default {
+  id: 'agent-workflow',
+  async setup(ctx) {
+    const options = (ctx.options ?? {}) as Options;
+    const lead = options.lead ?? 'build';
+    const loaded = loadConfig(ctx.location.directory);
+    const agents = readAgents();
+    const skills = readSkills();
+    const readState = () => {
+      const current = loadConfig(ctx.location.directory);
+      const resolved = resolveProfile(current?.root, current?.config);
+
+      return { current, resolved };
+    };
+    let lastSignature = profileSignature(readState().resolved);
+
+    await ctx.agent.transform((editor) => {
+      const { current, resolved } = readState();
+
+      lastSignature = profileSignature(resolved);
+
+      for (const agent of agents) {
+        editor.update(agent.id, (info) => {
+          info.mode = 'subagent';
+
+          if (agent.data.description) {
+            info.description = agent.data.description;
+          }
+
+          if (agent.data.maxTurns && info.steps === undefined) {
+            info.steps = Number(agent.data.maxTurns);
+          }
+
+          // Instructions the user configured for the agent come after its role.
+          info.instructions = withText(info.instructions, agent.body, 'start');
+        });
+      }
+
+      for (const [agentId, settings] of Object.entries(resolved.opencode)) {
+        if (typeof settings?.model !== 'string' || !editor.get(agentId)) {
+          continue;
+        }
+
+        const parsed = parseOpenCodeModel(settings.model);
+
+        if (!parsed) {
+          continue;
+        }
+
+        editor.update(agentId, (info) => {
+          // The editor takes plain values; the branded types only exist for type checking.
+          info.model = parsed as typeof info.model;
+        });
+      }
+
+      if (editor.get(lead)) {
+        editor.update(lead, (info) => {
+          info.instructions = withText(info.instructions, leadBrief('opencode', current), 'end');
+        });
+      }
+    });
+
+    await ctx.skill.transform((editor) => {
+      for (const skill of skills) {
+        // The editor takes plain values; the branded types only exist for type checking.
+        editor.add(skill as Parameters<typeof editor.add>[0]);
+      }
+    });
+
+    // Configured permissions, including global ones, are applied after an
+    // agent's own rules, so a plugin rule could be overridden by a broad
+    // `allow`. The evaluate hook runs after every rule instead.
+    const workflowAgents = new Set(agents.map((agent) => agent.id));
+
+    await ctx.permission.hook('evaluate', (event) => {
+      if (event.effect === 'deny' || !event.agent) {
+        return;
+      }
+
+      const deny = (message: string) => {
+        event.effect = 'deny';
+        event.message = `agent-workflow: ${message}`;
+      };
+
+      if (workflowAgents.has(event.agent)) {
+        if (event.action === 'subagent') {
+          deny('subagents never start other agents. Report back to the lead.');
+        } else if (READ_ONLY.has(event.agent) && event.action === 'edit') {
+          deny(`${event.agent} is read-only.`);
+        }
+
+        return;
+      }
+
+      if (event.agent === lead && options.restrictLead && loaded && event.action === 'subagent') {
+        const allowed = new Set(Array.isArray(options.subagents) ? options.subagents : []);
+        const other = event.resources.find(
+          (resource) => !workflowAgents.has(resource) && !allowed.has(resource),
+        );
+
+        if (other) {
+          deny(`the lead starts only the workflow's subagents, not \`${other}\`.`);
+        }
+      }
+    });
+
+    await ctx.tool.hook('execute.before', (event) => {
+      if (!loaded || !SHELL_TOOLS.has(event.tool) || !isWorker(event.agent)) {
+        return;
+      }
+
+      const input = (event.input ?? {}) as {
+        command?: string;
+        background?: boolean;
+        pty?: boolean;
+        wait?: boolean;
+      };
+      const background = input.background === true || input.pty === true;
+      let reason: string | undefined;
+
+      try {
+        reason = guardWorkerCommand(input.command ?? '', background, loaded.config);
+      } catch {
+        // A guard that cannot read the settings must not block every command.
+        return;
+      }
+
+      if (reason) {
+        throw new Error(`agent-workflow guard: ${reason}`);
+      }
+
+      // A shell tool that moves long commands to the background unless told to
+      // wait would push the worker into polling; make it wait.
+      // The input schema is JSON Schema (`properties`) or an Effect struct (`fields`).
+      const schema = event.info?.input as
+        | { properties?: Record<string, unknown>; fields?: Record<string, unknown> }
+        | undefined;
+      const fields = schema?.properties ?? schema?.fields;
+
+      if (fields && 'wait' in fields && input.wait !== true) {
+        event.input = { ...input, wait: true };
+      }
+    });
+
+    // Reload agent models immediately when a tool call switches the active profile.
+    await ctx.tool.hook('execute.after', async () => {
+      try {
+        const nextSignature = profileSignature(readState().resolved);
+
+        if (nextSignature !== lastSignature) {
+          await ctx.agent.reload();
+          lastSignature = nextSignature;
+        }
+      } catch {
+        // Never disrupt a tool call if profile files are mid-edit.
+      }
+    });
+  },
+} satisfies Plugin.Plugin;
