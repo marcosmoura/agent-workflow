@@ -5,7 +5,7 @@ description: Sets up the agent workflow in a repository - writes `.agents/workfl
 
 # Set up the agent workflow
 
-The plugin carries the rules (the `workflow`, `write-spec` and `roadmap` skills and the four subagents; in Claude Code their names carry the `agent-workflow:` prefix). A repository carries only its settings, its data and its own rules. Set it up in this order, and ask the user before anything you would have to guess.
+The plugin carries the rules (the `workflow`, `write-spec`, `roadmap` and `profile` skills and the four subagents; in Claude Code their names carry the `agent-workflow:` prefix). A repository carries only its settings, its data and its own rules. Set it up in this order, and ask the user before anything you would have to guess.
 
 ## 1. Read the repository
 
@@ -31,7 +31,7 @@ In one message, with a recommendation for each:
 - whether to keep a **roadmap** (an ordered queue of tasks; recommended when the repository has several packages or a long backlog), as a folder with scopes or a single file;
 - where specs and docs live (defaults: `docs/specs`, `docs/roadmap`, `docs/index.md`, `docs/features`);
 - the most workers at once (default 3; 1 builds a spec's sub-specs one at a time);
-- which model and effort each subagent uses, and whether to define named model profiles (`profiles` in `.agents/workflow.json` or user-global `~/.config/agent-workflow/profiles.json`, switched on the fly with `/profile`). The plugin sets no default models. In Claude Code defaults go in `.agents/workflow.json` under `agents.<agent>` (`model`: `sonnet`, `opus`, `haiku` or `fable`; `effort`) or in `profiles.<name>.claude`; in OpenCode in `.opencode/opencode.jsonc` or `profiles.<name>.opencode` (`provider/model#variant`); in Antigravity in `profiles.<name>.antigravity` (`inherit`, `flash_lite`, `flash`, `pro`). Recommend a small model for `explorer`, a mid one for `worker` and the strongest for the reviewers;
+- which models each subagent uses, and whether to define named model profiles (load the `profile` skill for per-harness formats and locations; defaults go in `.agents/workflow.json` under `agents` for Claude Code and in `.opencode/opencode.jsonc` for OpenCode). Recommend a small model for `explorer`, a mid one for `worker` and the strongest for the reviewers;
 - in OpenCode, whether to turn off the built-in `explore`, `general` and `plan` agents so the workflow's `explorer` is used and the lead is the only primary agent (`"disabled": true` under `agents.<name>` in `.opencode/opencode.jsonc`; a plugin cannot remove them, because config entries apply after plugins), and whether to let the lead start only the workflow's subagents (plugin option `restrictLead`, with the repository's own subagents in the `subagents` option).
 
 ## 3. Write

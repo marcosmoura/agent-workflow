@@ -17,9 +17,7 @@ Named profiles let the user switch every subagent's model combination at once wi
 
 Precedence for the active profile name: `.agents/workflow.local.json` → `.agents/workflow.json` → `~/.config/agent-workflow/profiles.json` → `"default"`.
 
-`"default"` is reserved and means no named profile is active: Claude Code uses `.agents/workflow.json`'s `agents` (or the session's model), OpenCode uses its own config, and Antigravity uses the session's model (`inherit`).
-
-Any harness or agent omitted from a profile automatically falls back to its defaults: in Claude Code, unspecified agents (or an omitted `claude` block) fall back to `.agents/workflow.json`'s `agents`; in OpenCode, unspecified agents fall back to `opencode.jsonc`; in Antigravity, unspecified agents fall back to the session's model (`inherit`).
+`"default"` is reserved (no named profile active). Under `"default"`, or whenever a profile omits a harness or an agent, each harness falls back to its defaults: `.agents/workflow.json`'s `agents` (else the session's model) in Claude Code, `.opencode/opencode.jsonc` in OpenCode, and `inherit` (the session's model) in Antigravity.
 
 When a repository profile shares a name with a global profile, the repository entry merges over the global one (`description` and each harness map merged by agent name, then by field).
 
@@ -73,8 +71,8 @@ Per-harness values:
    - Write `{ "profile": "<name>" }` to `.agents/workflow.local.json`.
    - Ensure `.agents/workflow.local.json` is ignored by git (`git check-ignore -q .agents/workflow.local.json`); if it is not ignored, add `.agents/workflow.local.json` to `.gitignore` or tell the user before finishing.
    - **Apply immediately for the rest of this session**:
-     - **Claude Code**: pass the new profile's `claude` `model` and `effort` parameters on every subsequent `Agent` tool call (or `.agents/workflow.json`'s `agents` for `default`).
-     - **Antigravity**: pass the new profile's `antigravity` `Model` parameter (`inherit`, `flash_lite`, `flash`, `pro`) on every subsequent `invoke_subagent` call (or `inherit` for `default`).
+     - **Claude Code**: pass the active `claude` `model` and `effort` parameters on every subsequent `Agent` tool call.
+     - **Antigravity**: pass the active `antigravity` `Model` parameter on every subsequent `invoke_subagent` call.
      - **OpenCode**: the plugin detects the change to `.agents/workflow.local.json` automatically and reloads agent models immediately for subsequent subagent calls.
    - Reply concisely confirming the active profile and its effective subagent models for the current harness.
 4. **Create or edit a profile**:

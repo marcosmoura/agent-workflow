@@ -21,14 +21,14 @@ The same Markdown files serve both harnesses. Claude Code loads them as a plugin
 
 ## Install
 
-All three tools install the plugin straight from [github.com/marcosmoura/agent-workflow](https://github.com/marcosmoura/agent-workflow). The Claude Code hooks need Node.js; the repository ships them prebuilt in `dist/`.
+All three tools install prebuilt releases from [github.com/marcosmoura/agent-workflow](https://github.com/marcosmoura/agent-workflow) (`release` branch for the latest build, or a version tag such as `v0.2.0` to pin a release). The Claude Code hooks need Node.js. Generated `dist/` and `antigravity/` artifacts are gitignored on `main` and published automatically by `.github/workflows/release.yml`.
 
 ### Claude Code
 
-Add the repository as a marketplace once, then enable the plugin in each repository you want:
+Add the repository's `release` branch as a marketplace once, then enable the plugin in each repository you want:
 
 ```bash
-claude plugin marketplace add marcosmoura/agent-workflow
+claude plugin marketplace add marcosmoura/agent-workflow#release
 claude plugin install agent-workflow@agent-workflow --scope project
 ```
 
@@ -37,7 +37,9 @@ The project scope records the plugin in the repository's `.claude/settings.json`
 ```json
 {
   "extraKnownMarketplaces": {
-    "agent-workflow": { "source": { "source": "github", "repo": "marcosmoura/agent-workflow" } }
+    "agent-workflow": {
+      "source": { "source": "github", "repo": "marcosmoura/agent-workflow", "ref": "release" }
+    }
   },
   "enabledPlugins": { "agent-workflow@agent-workflow": true }
 }
@@ -64,7 +66,7 @@ Add the plugin to the repository's `.opencode/opencode.jsonc`:
 {
   "plugins": [
     {
-      "package": "github:marcosmoura/agent-workflow#main",
+      "package": "github:marcosmoura/agent-workflow#release",
       "options": {
         "restrictLead": true, // optional: the lead starts only the workflow's subagents
       },
@@ -81,14 +83,14 @@ Add the plugin to the repository's `.opencode/opencode.jsonc`:
 }
 ```
 
-A branch (`#main`) follows updates; a tag or commit hash pins a version. Options: `restrictLead` (default `false`), `subagents` (the repository's own subagents the lead may still start under `restrictLead`), `lead` (the lead agent, default `build`). Turn built-in agents off in the config itself (`"disabled": true`): OpenCode applies config entries after plugins, so a plugin cannot remove an agent that any config file names.
+`#release` follows the latest built `main`; a tag (e.g. `#v0.2.0`) pins a version. Options: `restrictLead` (default `false`), `subagents` (the repository's own subagents the lead may still start under `restrictLead`), `lead` (the lead agent, default `build`). Turn built-in agents off in the config itself (`"disabled": true`): OpenCode applies config entries after plugins, so a plugin cannot remove an agent that any config file names.
 
 ### Google Antigravity
 
-Install the `antigravity/` folder of the repository, which works in the Antigravity App, CLI and IDE:
+Install the `antigravity/` folder from the `release` branch (or a version tag such as `v0.2.0`), which works in the Antigravity App, CLI and IDE:
 
 ```bash
-agy plugin install https://github.com/marcosmoura/agent-workflow/tree/main/antigravity
+agy plugin install https://github.com/marcosmoura/agent-workflow/tree/release/antigravity
 ```
 
 To enable it for one repository only, copy that folder to the repository's `.agents/plugins/agent-workflow/` instead. Install the subfolder, not the repository root: at the root, Antigravity converts the Claude Code plugin, and its hooks do not run there.
@@ -157,4 +159,4 @@ bun install
 bun run check   # build, format, lint, tsc, bun test, claude and agy plugin validate
 ```
 
-`bun run bundle` bundles `src/` into `dist/` as Node-compatible JavaScript and generates `antigravity/` (the script is named `bundle`, not `build`, so `pacote` skips git-dependency preparation when OpenCode installs or updates from GitHub). Commit both with the change: installs from GitHub run them as they are, and a test fails when either is out of date. Never edit `antigravity/` by hand.
+`bun run bundle` bundles `src/` into `dist/` as Node-compatible JavaScript and generates `antigravity/` (the script is named `bundle`, not `build`, so `pacote` skips git-dependency preparation when OpenCode installs or updates from GitHub). Both directories are gitignored on `main` and published automatically to the `release` branch and version tags by `.github/workflows/release.yml`. Never edit `antigravity/` by hand.

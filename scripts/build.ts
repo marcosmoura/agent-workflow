@@ -1,6 +1,6 @@
 // Builds what installs run as they are, so no harness needs Bun or a build
-// step on the user's side. Both outputs are committed; a test checks that they
-// are current.
+// step on the user's side. Both outputs are gitignored on `main` and published
+// on the `release` branch and version tags by `.github/workflows/release.yml`.
 //
 //   dist/         The Claude Code hooks and the OpenCode plugin, bundled into
 //                 plain Node-compatible JavaScript.
