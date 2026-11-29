@@ -1,0 +1,250 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "agent-workflow repository settings (.agents/workflow.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "commands": {
+      "description": "One command, or several run in order.",
+      "oneOf": [
+        { "type": "string" },
+        { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+      ]
+    }
+  },
+  "properties": {
+    "$schema": { "type": "string" },
+    "mainBranch": {
+      "type": "string",
+      "default": "main",
+      "description": "Where specs and task changes are committed."
+    },
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "docsIndex": {
+          "type": "string",
+          "default": "docs/index.md",
+          "description": "The docs entry point. Its rules apply only when the file exists."
+        },
+        "specs": { "type": "string", "default": "docs/specs" },
+        "roadmap": {
+          "type": "string",
+          "default": "docs/roadmap",
+          "description": "The task list: a folder (an index plus one file per scope) or a single Markdown file."
+        },
+        "features": {
+          "type": "string",
+          "default": "docs/features",
+          "description": "Docs of shipped behavior. Its rules apply only when the folder exists."
+        }
+      }
+    },
+    "roadmap": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "specKey": {
+          "type": "string",
+          "default": "roadmap",
+          "description": "The frontmatter key in a spec's 00-overview.md that names its task IDs."
+        }
+      }
+    },
+    "sizing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "simpleTaskTokens": { "type": "integer", "default": 450000 }
+      }
+    },
+    "workers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxParallel": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 3,
+          "description": "Workers running at the same time. 1 builds a spec's sub-specs one at a time."
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scope": {
+          "enum": ["sub-spec", "branch"],
+          "default": "sub-spec",
+          "description": "Review each sub-spec before its commit, or the whole branch once every sub-spec is committed."
+        }
+      }
+    },
+    "agents": {
+      "type": "object",
+      "description": "Default model and effort per subagent in Claude Code when no named profile is active, passed when the lead starts it. Unset: the session's model. OpenCode reads models from its own config or the active profile.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "A Claude Code model alias: sonnet, opus, haiku or fable."
+          },
+          "effort": { "enum": ["low", "medium", "high", "xhigh", "max"] }
+        }
+      }
+    },
+    "profile": {
+      "type": "string",
+      "description": "Default active model profile for this repository (overridden by .agents/workflow.local.json). Use \"default\" for base settings."
+    },
+    "profiles": {
+      "type": "object",
+      "description": "Named model profiles defining per-harness subagent model combinations. Merged over ~/.config/agent-workflow/profiles.json. Any omitted harness or agent falls back to its defaults. The name \"default\" is reserved.",
+      "propertyNames": {
+        "not": { "const": "default" }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "Short summary shown when listing or picking profiles."
+          },
+          "claude": {
+            "type": "object",
+            "description": "Subagent model and effort overrides for Claude Code.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "type": "string",
+                  "description": "A Claude Code model alias (sonnet, opus, haiku, fable) or model ID."
+                },
+                "effort": { "enum": ["low", "medium", "high", "xhigh", "max"] }
+              }
+            }
+          },
+          "opencode": {
+            "type": "object",
+            "description": "Subagent model overrides for OpenCode.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "type": "string",
+                  "pattern": "^[^/\\s#]+/[^\\s#]+(#[^\\s#]+)?$",
+                  "description": "An OpenCode model reference: provider/model or provider/model#variant."
+                }
+              }
+            }
+          },
+          "antigravity": {
+            "type": "object",
+            "description": "Subagent Model overrides for Google Antigravity's invoke_subagent tool.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "enum": ["inherit", "flash_lite", "flash", "pro"],
+                  "description": "Antigravity invoke_subagent Model tier."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "worktrees": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dir": { "type": "string", "default": ".worktrees" },
+        "setup": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Commands run from the main checkout after a worktree is created; {worktree} is the worktree's path, {root} the main checkout's."
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gate": {
+          "$ref": "#/$defs/commands",
+          "description": "The lead's check of the whole repository. Workers may not run it."
+        },
+        "package": {
+          "description": "The worker's checks: commands with {package} for the package, or a map from an area (such as ui or native) to its commands.",
+          "oneOf": [
+            { "$ref": "#/$defs/commands" },
+            { "type": "object", "additionalProperties": { "$ref": "#/$defs/commands" } }
+          ]
+        },
+        "format": {
+          "type": "string",
+          "description": "Formats the change; {package} limits it to one package."
+        },
+        "docsOnly": {
+          "$ref": "#/$defs/commands",
+          "description": "Check for a change of docs or config only. Unset: the git hooks are the only check."
+        },
+        "conditional": {
+          "type": "array",
+          "description": "Extra lead-only checks, each run when its condition matches the change.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["when", "command"],
+            "properties": {
+              "when": { "type": "string" },
+              "command": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "commits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "conventional": { "type": "boolean", "default": true },
+        "specScope": { "type": "string", "default": "spec" }
+      }
+    },
+    "guard": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "deny": {
+          "type": "array",
+          "description": "Extra shell commands the worker may not run.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["pattern", "reason"],
+            "properties": {
+              "pattern": {
+                "type": "string",
+                "description": "JavaScript regular expression matched against the command."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Shown to the worker, with what to run instead."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

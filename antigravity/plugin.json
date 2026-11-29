@@ -1,0 +1,20 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "agent-workflow",
+  "displayName": "Agent Workflow",
+  "version": "0.2.1",
+  "description": "A lead-driven workflow: triage, specs reviewed before approval, workers per sub-spec, a review of every change, an optional roadmap.",
+  "author": {
+    "name": "Marcos Moura"
+  },
+  "homepage": "https://github.com/marcosmoura/agent-workflow",
+  "repository": "https://github.com/marcosmoura/agent-workflow",
+  "license": "MIT",
+  "keywords": [
+    "workflow",
+    "specs",
+    "subagents",
+    "review",
+    "roadmap"
+  ]
+}
