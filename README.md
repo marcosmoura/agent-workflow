@@ -10,6 +10,7 @@ A lead-driven agent workflow for Claude Code, OpenCode and Google Antigravity, e
 | `skills/write-spec`                | The spec format: layout, overview and sub-spec templates, status rules                      |
 | `skills/roadmap`                   | The roadmap or backlog: layouts, task IDs, statuses, the queue, picking "the next task"     |
 | `skills/workflow-setup`            | Sets the workflow up in a repository                                                        |
+| `skills/profile`                   | View, switch, create or edit named model profiles on the fly (`/profile`)                   |
 | `agents/spec-reviewer`, `reviewer` | Read-only reviews of a spec, and of finished work                                           |
 | `agents/worker`                    | Implements one sub-spec with tests; never commits                                           |
 | `agents/explorer`                  | Read-only answers with `file:line` references                                               |
@@ -92,9 +93,51 @@ agy plugin install https://github.com/marcosmoura/agent-workflow/tree/main/antig
 
 To enable it for one repository only, copy that folder to the repository's `.agents/plugins/agent-workflow/` instead. Install the subfolder, not the repository root: at the root, Antigravity converts the Claude Code plugin, and its hooks do not run there.
 
-Agents and skills have plain names (`worker`, `/workflow`); the lead starts subagents with `invoke_subagent`. The guard applies to any subagent named `worker`, so a repository or another plugin with its own `worker` gets it too. Subagents run on the session's model: `agents` in `.agents/workflow.json` applies only to Claude Code. Antigravity tells a hook nothing about the agent it runs for, so the hook reads the subagent's start message from the conversation folder that Antigravity passes it. If a later Antigravity version stops writing that message, the guard stops applying to workers, and subagents get the lead brief too.
+Agents and skills have plain names (`worker`, `/workflow`, `/profile`); the lead starts subagents with `invoke_subagent`. The guard applies to any subagent named `worker`, so a repository or another plugin with its own `worker` gets it too. Without an active model profile, subagents run on the session's model (`inherit`); with a profile, the lead passes each subagent's configured `Model` (`inherit`, `flash_lite`, `flash`, `pro`) to `invoke_subagent`. Antigravity tells a hook nothing about the agent it runs for, so the hook reads the subagent's start message from the conversation folder that Antigravity passes it. If a later Antigravity version stops writing that message, the guard stops applying to workers, and subagents get the lead brief too.
 
 While developing the plugin, point each tool at your clone instead: `claude --plugin-dir <clone>`, a path to the clone in `plugins` for OpenCode, or `agy plugin install <clone>/antigravity`.
+
+## Model profiles
+
+Define named combinations of subagent models per harness and switch between them on the fly with `/profile` (in Claude Code, `/agent-workflow:profile`):
+
+- **Global profiles**: `~/.config/agent-workflow/profiles.json` — shared across every repository.
+- **Repository profiles**: `profiles` (and optional default `profile`) in `.agents/workflow.json` — merged over global profiles (same-named profiles merge per harness and per agent).
+- **Local selection**: `.agents/workflow.local.json` (`{ "profile": "<name>" }`, gitignored) — highest precedence, so switching profiles never dirties git.
+
+```json
+{
+  "profiles": {
+    "fast": {
+      "description": "Lower-cost, faster models for routine work",
+      "claude": {
+        "explorer": { "model": "haiku" },
+        "worker": { "model": "sonnet", "effort": "low" },
+        "reviewer": { "model": "sonnet", "effort": "medium" },
+        "spec-reviewer": { "model": "sonnet", "effort": "medium" }
+      },
+      "opencode": {
+        "explorer": { "model": "anthropic/claude-haiku-4-5" },
+        "worker": { "model": "anthropic/claude-sonnet-4-5#low" },
+        "reviewer": { "model": "anthropic/claude-sonnet-4-5#medium" },
+        "spec-reviewer": { "model": "anthropic/claude-sonnet-4-5#medium" }
+      },
+      "antigravity": {
+        "explorer": { "model": "flash_lite" },
+        "worker": { "model": "flash" },
+        "reviewer": { "model": "flash" },
+        "spec-reviewer": { "model": "flash" }
+      }
+    }
+  }
+}
+```
+
+- `/profile` — show the active profile, effective models, and available profiles
+- `/profile <name>` — switch to `<name>` immediately in the current session (and persist locally in `.agents/workflow.local.json`)
+- `/profile default` — restore base settings (`.agents/workflow.json`'s `agents` in Claude Code, OpenCode's own config, or `inherit` in Antigravity)
+
+In OpenCode, the plugin applies the active profile's `opencode` models directly to agents and reloads them automatically when `.agents/workflow.local.json` changes.
 
 ## Set up a repository
 

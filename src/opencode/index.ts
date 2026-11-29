@@ -15,6 +15,7 @@ import { loadConfig } from '../core/config.ts';
 import { parseFrontmatter } from '../core/frontmatter.ts';
 import { guardWorkerCommand, isWorker } from '../core/guard.ts';
 import { leadBrief } from '../core/lead.ts';
+import { parseOpenCodeModel, resolveProfile, type ResolvedProfile } from '../core/profiles.ts';
 
 type Options = {
   /** Let the lead start only the workflow's subagents and those in `subagents`. */
@@ -90,6 +91,14 @@ function readSkills() {
     });
 }
 
+function profileSignature(resolved: ResolvedProfile): string {
+  return JSON.stringify({
+    active: resolved.active,
+    opencode: resolved.opencode,
+    error: resolved.error,
+  });
+}
+
 export default {
   id: 'agent-workflow',
   async setup(ctx) {
@@ -98,8 +107,19 @@ export default {
     const loaded = loadConfig(ctx.location.directory);
     const agents = readAgents();
     const skills = readSkills();
+    const readState = () => {
+      const current = loadConfig(ctx.location.directory);
+      const resolved = resolveProfile(current?.root, current?.config);
+
+      return { current, resolved };
+    };
+    let lastSignature = profileSignature(readState().resolved);
 
     await ctx.agent.transform((editor) => {
+      const { current, resolved } = readState();
+
+      lastSignature = profileSignature(resolved);
+
       for (const agent of agents) {
         editor.update(agent.id, (info) => {
           info.mode = 'subagent';
@@ -117,9 +137,26 @@ export default {
         });
       }
 
+      for (const [agentId, settings] of Object.entries(resolved.opencode)) {
+        if (typeof settings?.model !== 'string' || !editor.get(agentId)) {
+          continue;
+        }
+
+        const parsed = parseOpenCodeModel(settings.model);
+
+        if (!parsed) {
+          continue;
+        }
+
+        editor.update(agentId, (info) => {
+          // The editor takes plain values; the branded types only exist for type checking.
+          info.model = parsed as typeof info.model;
+        });
+      }
+
       if (editor.get(lead)) {
         editor.update(lead, (info) => {
-          info.instructions = withText(info.instructions, leadBrief('opencode', loaded), 'end');
+          info.instructions = withText(info.instructions, leadBrief('opencode', current), 'end');
         });
       }
     });
@@ -203,6 +240,20 @@ export default {
 
       if (fields && 'wait' in fields && input.wait !== true) {
         event.input = { ...input, wait: true };
+      }
+    });
+
+    // Reload agent models immediately when a tool call switches the active profile.
+    await ctx.tool.hook('execute.after', async () => {
+      try {
+        const nextSignature = profileSignature(readState().resolved);
+
+        if (nextSignature !== lastSignature) {
+          await ctx.agent.reload();
+          lastSignature = nextSignature;
+        }
+      } catch {
+        // Never disrupt a tool call if profile files are mid-edit.
       }
     });
   },

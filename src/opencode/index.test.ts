@@ -1,8 +1,12 @@
 import { expect, test } from 'bun:test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { parseFrontmatter } from '../core/frontmatter.ts';
+
+import plugin from './index.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -20,5 +24,122 @@ test('every agent and skill has a matching name and a description', () => {
 
     expect(data.name).toBe(dir);
     expect(data.description).toBeTruthy();
+  }
+});
+
+test('opencode plugin applies active profile models and reloads on local profile switch', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-workflow-oc-'));
+  const fakeHome = mkdtempSync(join(tmpdir(), 'agent-workflow-home-'));
+  const prevHome = process.env.HOME;
+
+  process.env.HOME = fakeHome;
+
+  try {
+    mkdirSync(join(dir, '.git'));
+    mkdirSync(join(dir, '.agents'));
+    writeFileSync(
+      join(dir, '.agents', 'workflow.json'),
+      JSON.stringify({
+        profile: 'fast',
+        profiles: {
+          fast: {
+            opencode: {
+              worker: { model: 'anthropic/claude-sonnet-4-5#low' },
+              reviewer: { model: 'openrouter/anthropic/claude-opus-4-5#medium' },
+            },
+          },
+          thorough: {
+            opencode: {
+              worker: { model: 'anthropic/claude-opus-4-5#high' },
+            },
+          },
+        },
+      }),
+    );
+
+    let transformFn: ((editor: unknown) => void) | undefined;
+    let afterHook: (() => Promise<void>) | undefined;
+    let reloads = 0;
+
+    const mockCtx = {
+      location: { directory: dir },
+      options: {},
+      agent: {
+        transform: async (fn: (editor: unknown) => void) => {
+          transformFn = fn;
+        },
+        reload: async () => {
+          reloads += 1;
+        },
+      },
+      skill: { transform: async () => {} },
+      permission: { hook: async () => {} },
+      tool: {
+        hook: async (event: string, fn: () => Promise<void>) => {
+          if (event === 'execute.after') {
+            afterHook = fn;
+          }
+        },
+      },
+    };
+
+    await plugin.setup(mockCtx as never);
+
+    const runTransform = () => {
+      const store = new Map<string, Record<string, unknown>>([['build', {}]]);
+      const editor = {
+        get: (id: string) => store.get(id),
+        update: (id: string, fn: (info: Record<string, unknown>) => void) => {
+          const info = store.get(id) ?? {};
+
+          store.set(id, info);
+          fn(info);
+        },
+      };
+
+      transformFn?.(editor);
+
+      return store;
+    };
+
+    const first = runTransform();
+
+    expect(first.get('worker')?.model).toEqual({
+      providerID: 'anthropic',
+      id: 'claude-sonnet-4-5',
+      variant: 'low',
+    });
+    expect(first.get('reviewer')?.model).toEqual({
+      providerID: 'openrouter',
+      id: 'anthropic/claude-opus-4-5',
+      variant: 'medium',
+    });
+
+    // Unchanged state triggers no reload.
+    await afterHook?.();
+    expect(reloads).toBe(0);
+
+    // Switching profile via .agents/workflow.local.json triggers reload and updates models.
+    writeFileSync(
+      join(dir, '.agents', 'workflow.local.json'),
+      JSON.stringify({ profile: 'thorough' }),
+    );
+    await afterHook?.();
+    expect(reloads).toBe(1);
+
+    const second = runTransform();
+
+    expect(second.get('worker')?.model).toEqual({
+      providerID: 'anthropic',
+      id: 'claude-opus-4-5',
+      variant: 'high',
+    });
+    expect(second.get('reviewer')?.model).toBeUndefined();
+  } finally {
+    if (prevHome === undefined) {
+      delete process.env.HOME;
+    } else {
+      process.env.HOME = prevHome;
+    }
   }
 });

@@ -19,11 +19,13 @@ function repo(config?: object): string {
   return root;
 }
 
+const emptyHome = mkdtempSync(join(tmpdir(), 'agent-workflow-home-'));
+
 async function run(event: string, input: object, env: Record<string, string> = {}) {
   const proc = Bun.spawn(['node', hook, event], {
     stdin: new Blob([JSON.stringify(input)]),
     stdout: 'pipe',
-    env: { ...process.env, CLAUDE_PROJECT_DIR: '', ...env },
+    env: { ...process.env, HOME: emptyHome, CLAUDE_PROJECT_DIR: '', ...env },
   });
   const out = await new Response(proc.stdout).text();
 
@@ -41,6 +43,29 @@ test('session-start gives the lead brief', async () => {
   const { out } = await run('session-start', { cwd: repo(config) });
 
   expect(out.hookSpecificOutput.additionalContext).toContain('`agent-workflow:workflow`');
+});
+
+test('session-start applies the local active model profile', async () => {
+  const cwd = repo({
+    ...config,
+    agents: { worker: { model: 'sonnet' } },
+    profiles: {
+      thorough: {
+        claude: { worker: { model: 'opus', effort: 'high' } },
+      },
+    },
+  });
+
+  writeFileSync(
+    join(cwd, '.agents', 'workflow.local.json'),
+    JSON.stringify({ profile: 'thorough' }),
+  );
+
+  const { out } = await run('session-start', { cwd });
+  const ctx = out.hookSpecificOutput.additionalContext as string;
+
+  expect(ctx).toContain('Active model profile: `thorough`');
+  expect(ctx).toContain('`agent-workflow:worker`: `model: "opus"`, `effort: "high"`');
 });
 
 test("pre-tool-use denies the plugin worker's gate run", async () => {

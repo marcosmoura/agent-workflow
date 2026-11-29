@@ -40,10 +40,13 @@ function conversation(typeName?: string): string {
   return dir;
 }
 
+const emptyHome = mkdtempSync(join(tmpdir(), 'agent-workflow-home-'));
+
 async function run(event: string, input: object) {
   const proc = Bun.spawn(['node', hook, event], {
     stdin: new Blob([JSON.stringify(input)]),
     stdout: 'pipe',
+    env: { ...process.env, HOME: emptyHome },
   });
   const out = await new Response(proc.stdout).text();
 
@@ -67,6 +70,35 @@ test('session-start gives the main agent the lead brief', async () => {
   });
 
   expect(out.injectSteps[0].systemMessage.systemMessage).toContain('`invoke_subagent`');
+});
+
+test('session-start includes active Antigravity model profile parameters', async () => {
+  const cwd = repo({
+    ...config,
+    profiles: {
+      fast: {
+        antigravity: {
+          explorer: { model: 'flash_lite' },
+          worker: { model: 'flash' },
+          reviewer: { model: 'pro' },
+        },
+      },
+    },
+  });
+
+  writeFileSync(join(cwd, '.agents', 'workflow.local.json'), JSON.stringify({ profile: 'fast' }));
+
+  const { out } = await run('session-start', {
+    cwd,
+    workspacePaths: [cwd],
+    artifactDirectoryPath: conversation(),
+  });
+  const msg = out.injectSteps[0].systemMessage.systemMessage as string;
+
+  expect(msg).toContain('Active model profile: `fast`');
+  expect(msg).toContain('`explorer`: `Model: "flash_lite"`');
+  expect(msg).toContain('`worker`: `Model: "flash"`');
+  expect(msg).toContain('`reviewer`: `Model: "pro"`');
 });
 
 test('session-start gives a subagent nothing', async () => {

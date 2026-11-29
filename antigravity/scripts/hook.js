@@ -1,11 +1,12 @@
 // src/antigravity/hook.ts
-import { readdirSync, readFileSync as readFileSync2 } from "node:fs";
-import { join as join2 } from "node:path";
+import { readdirSync, readFileSync as readFileSync3 } from "node:fs";
+import { join as join3 } from "node:path";
 
 // src/core/config.ts
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 var CONFIG_PATH = ".agents/workflow.json";
+var LOCAL_CONFIG_PATH = ".agents/workflow.local.json";
 function findConfigRoot(start) {
   let dir = start;
   for (;; ) {
@@ -106,6 +107,179 @@ function guardWorkerCommand(command, background, config = {}) {
   return;
 }
 
+// src/core/profiles.ts
+import { existsSync as existsSync2, readFileSync as readFileSync2 } from "node:fs";
+import { homedir } from "node:os";
+import { join as join2 } from "node:path";
+var DEFAULT_PROFILE = "default";
+var ANTIGRAVITY_MODELS = new Set(["inherit", "flash_lite", "flash", "pro"]);
+var isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function globalProfilesPath(home = homedir()) {
+  return join2(home, ".config", "agent-workflow", "profiles.json");
+}
+function isAntigravityModel(value) {
+  return typeof value === "string" && ANTIGRAVITY_MODELS.has(value);
+}
+function mergeHarnessMap(base, override) {
+  const safeBase = isObject(base) ? base : undefined;
+  const safeOverride = isObject(override) ? override : undefined;
+  if (!safeBase && !safeOverride) {
+    return;
+  }
+  const merged = {};
+  for (const [agent, entry] of Object.entries(safeBase ?? {})) {
+    if (isObject(entry)) {
+      merged[agent] = { ...entry };
+    }
+  }
+  for (const [agent, entry] of Object.entries(safeOverride ?? {})) {
+    if (isObject(entry)) {
+      merged[agent] = { ...merged[agent], ...entry };
+    }
+  }
+  return merged;
+}
+function mergeProfiles(globalProfiles, repoProfiles) {
+  const merged = {};
+  for (const [name, entry] of Object.entries(isObject(globalProfiles) ? globalProfiles : {})) {
+    if (isObject(entry)) {
+      merged[name] = entry;
+    }
+  }
+  for (const [name, repo] of Object.entries(isObject(repoProfiles) ? repoProfiles : {})) {
+    if (!isObject(repo)) {
+      continue;
+    }
+    const base = merged[name];
+    if (!base) {
+      merged[name] = repo;
+      continue;
+    }
+    const claude = mergeHarnessMap(base.claude, repo.claude);
+    const opencode = mergeHarnessMap(base.opencode, repo.opencode);
+    const antigravity = mergeHarnessMap(base.antigravity, repo.antigravity);
+    merged[name] = {
+      ...typeof base.description === "string" ? { description: base.description } : {},
+      ...typeof repo.description === "string" ? { description: repo.description } : {},
+      ...claude ? { claude } : {},
+      ...opencode ? { opencode } : {},
+      ...antigravity ? { antigravity } : {}
+    };
+  }
+  return merged;
+}
+function readJsonObject(path) {
+  if (!existsSync2(path)) {
+    return {};
+  }
+  try {
+    const parsed = JSON.parse(readFileSync2(path, "utf8"));
+    if (!isObject(parsed)) {
+      return { error: `${path}: expected a JSON object` };
+    }
+    return { data: parsed };
+  } catch (error) {
+    return {
+      error: `${path}: ${error instanceof Error ? error.message : String(error)}`
+    };
+  }
+}
+function loadLocalConfig(root) {
+  const { data, error } = readJsonObject(join2(root, LOCAL_CONFIG_PATH));
+  if (error) {
+    return { config: {}, error };
+  }
+  if (!data) {
+    return { config: {} };
+  }
+  if (data.profile !== undefined && typeof data.profile !== "string") {
+    return {
+      config: {},
+      error: `${LOCAL_CONFIG_PATH}: "profile" must be a string`
+    };
+  }
+  return { config: typeof data.profile === "string" ? { profile: data.profile } : {} };
+}
+function loadGlobalProfiles(home = homedir()) {
+  const path = globalProfilesPath(home);
+  const { data, error } = readJsonObject(path);
+  if (error) {
+    return { file: {}, error };
+  }
+  if (!data) {
+    return { file: {} };
+  }
+  if (data.profile !== undefined && typeof data.profile !== "string") {
+    return { file: {}, error: `${path}: "profile" must be a string` };
+  }
+  if (data.profiles !== undefined && !isObject(data.profiles)) {
+    return { file: {}, error: `${path}: "profiles" must be an object` };
+  }
+  const profiles = data.profiles ?? {};
+  if (Object.hasOwn(profiles, DEFAULT_PROFILE)) {
+    return {
+      file: {},
+      error: `${path}: profile name "${DEFAULT_PROFILE}" is reserved`
+    };
+  }
+  return {
+    file: {
+      ...typeof data.profile === "string" ? { profile: data.profile } : {},
+      ...data.profiles ? { profiles } : {}
+    }
+  };
+}
+function resolveProfile(root, config, options = {}) {
+  const errors = [];
+  const globalResult = loadGlobalProfiles(options.home);
+  if (globalResult.error) {
+    errors.push(globalResult.error);
+  }
+  const localResult = root ? loadLocalConfig(root) : { config: {} };
+  if (localResult.error) {
+    errors.push(localResult.error);
+  }
+  const repoProfiles = isObject(config?.profiles) ? config.profiles : undefined;
+  if (repoProfiles && Object.hasOwn(repoProfiles, DEFAULT_PROFILE)) {
+    errors.push(`profile name "${DEFAULT_PROFILE}" is reserved`);
+  }
+  const sanitizedRepo = repoProfiles ? Object.fromEntries(Object.entries(repoProfiles).filter(([name]) => name !== DEFAULT_PROFILE)) : undefined;
+  const profiles = mergeProfiles(globalResult.file.profiles, sanitizedRepo);
+  const requested = localResult.config.profile ?? (typeof config?.profile === "string" ? config.profile : undefined) ?? globalResult.file.profile ?? DEFAULT_PROFILE;
+  const baseClaude = isObject(config?.agents) ? config.agents : {};
+  if (requested === DEFAULT_PROFILE) {
+    return {
+      active: DEFAULT_PROFILE,
+      profiles,
+      claude: baseClaude,
+      opencode: {},
+      antigravity: {},
+      ...errors.length ? { error: errors.join("; ") } : {}
+    };
+  }
+  const selected = profiles[requested];
+  if (!selected) {
+    const available = [DEFAULT_PROFILE, ...Object.keys(profiles)].join(", ");
+    errors.push(`unknown profile "${requested}" (available: ${available})`);
+    return {
+      active: DEFAULT_PROFILE,
+      profiles,
+      claude: baseClaude,
+      opencode: {},
+      antigravity: {},
+      error: errors.join("; ")
+    };
+  }
+  return {
+    active: requested,
+    profiles,
+    claude: isObject(selected.claude) ? selected.claude : {},
+    opencode: isObject(selected.opencode) ? selected.opencode : {},
+    antigravity: isObject(selected.antigravity) ? selected.antigravity : {},
+    ...errors.length ? { error: errors.join("; ") } : {}
+  };
+}
+
 // src/core/lead.ts
 var PLUGIN = "agent-workflow";
 var AGENTS = ["spec-reviewer", "worker", "reviewer", "explorer"];
@@ -115,21 +289,33 @@ function agentName(harness, agent) {
 function skillName(harness, skill) {
   return harness === "claude" ? `${PLUGIN}:${skill}` : skill;
 }
-function modelLines(harness, agents) {
-  if (harness !== "claude" || typeof agents !== "object" || agents === null) {
-    return [];
+function modelLines(harness, resolved) {
+  if (harness === "claude") {
+    const rows = Object.entries(resolved.claude).flatMap(([name, settings]) => {
+      const parts = [
+        typeof settings?.model === "string" ? `\`model: "${settings.model}"\`` : undefined,
+        typeof settings?.effort === "string" ? `\`effort: "${settings.effort}"\`` : undefined
+      ].filter(Boolean);
+      const id = AGENTS.includes(name) ? agentName(harness, name) : name;
+      return parts.length ? [`  - \`${id}\`: ${parts.join(", ")}`] : [];
+    });
+    return rows.length ? ["- When you start one of these subagents, pass these Agent tool parameters:", ...rows] : [];
   }
-  const rows = Object.entries(agents).flatMap(([name, settings]) => {
-    const parts = [
-      typeof settings?.model === "string" ? `\`model: "${settings.model}"\`` : undefined,
-      typeof settings?.effort === "string" ? `\`effort: "${settings.effort}"\`` : undefined
-    ].filter(Boolean);
-    const id = AGENTS.includes(name) ? agentName(harness, name) : name;
-    return parts.length ? [`  - \`${id}\`: ${parts.join(", ")}`] : [];
-  });
-  return rows.length ? ["- When you start one of these subagents, pass these Agent tool parameters:", ...rows] : [];
+  if (harness === "antigravity") {
+    const rows = Object.entries(resolved.antigravity).flatMap(([name, settings]) => {
+      if (!isAntigravityModel(settings?.model)) {
+        return [];
+      }
+      return [`  - \`${name}\`: \`Model: "${settings.model}"\``];
+    });
+    return rows.length ? [
+      "- When you start one of these subagents, pass these `invoke_subagent` parameters:",
+      ...rows
+    ] : [];
+  }
+  return [];
 }
-function leadBrief(harness, loaded) {
+function leadBrief(harness, loaded, options) {
   const skill = (name) => `\`${skillName(harness, name)}\``;
   const agent = (name) => `\`${agentName(harness, name)}\``;
   if (!loaded) {
@@ -141,6 +327,8 @@ function leadBrief(harness, loaded) {
     ].join(`
 `);
   }
+  const resolved = resolveProfile(loaded.root, loaded.config, options);
+  const hasProfiles = resolved.active !== DEFAULT_PROFILE || Object.keys(resolved.profiles).length > 0;
   return [
     "# agent-workflow",
     "",
@@ -155,11 +343,15 @@ function leadBrief(harness, loaded) {
     ...harness === "antigravity" ? [
       `- Start a subagent with \`invoke_subagent\`, its name as the \`TypeName\`. Send it a follow-up with \`send_message\` to its conversation ID: it wakes with its context.`
     ] : [],
-    ...modelLines(harness, loaded.config.agents),
+    ...hasProfiles ? [
+      `- Active model profile: \`${resolved.active}\`. Use the ${skill("profile")} skill (\`/${skillName(harness, "profile")}\`) to view or switch model profiles on the fly.`
+    ] : [],
+    ...modelLines(harness, resolved),
     ...loaded.error ? [
       "",
       `**\`${CONFIG_PATH}\` is not valid (${loaded.error}).** Its settings, the worker guard's gate and its deny rules do not apply until it is fixed. Tell the user.`
-    ] : []
+    ] : [],
+    ...resolved.error ? ["", `**Model profile warning:** ${resolved.error}. Tell the user.`] : []
   ].join(`
 `);
 }
@@ -167,7 +359,7 @@ function leadBrief(harness, loaded) {
 // src/antigravity/hook.ts
 function readInput() {
   try {
-    return JSON.parse(readFileSync2(0, "utf8"));
+    return JSON.parse(readFileSync3(0, "utf8"));
   } catch {
     return {};
   }
@@ -176,7 +368,7 @@ function subagentType(conversationDir) {
   if (!conversationDir) {
     return;
   }
-  const dir = join2(conversationDir, ".system_generated", "messages");
+  const dir = join3(conversationDir, ".system_generated", "messages");
   let files;
   try {
     files = readdirSync(dir).filter((file) => file.endsWith(".json"));
@@ -185,7 +377,7 @@ function subagentType(conversationDir) {
   }
   for (const file of files) {
     try {
-      const message = JSON.parse(readFileSync2(join2(dir, file), "utf8"));
+      const message = JSON.parse(readFileSync3(join3(dir, file), "utf8"));
       const call = message.sourceMetadata?.tool?.toolCall;
       if (call?.name === "invoke_subagent" && call.argumentsJson) {
         const args = JSON.parse(call.argumentsJson);

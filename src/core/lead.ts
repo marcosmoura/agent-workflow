@@ -1,6 +1,12 @@
-import { CONFIG_PATH, type LoadedConfig, type WorkflowConfig } from './config.ts';
+import { CONFIG_PATH, type Harness, type LoadedConfig } from './config.ts';
+import {
+  DEFAULT_PROFILE,
+  isAntigravityModel,
+  resolveProfile,
+  type ResolvedProfile,
+} from './profiles.ts';
 
-export type Harness = 'claude' | 'opencode' | 'antigravity';
+export type { Harness };
 
 const PLUGIN = 'agent-workflow';
 
@@ -14,32 +20,53 @@ export function skillName(harness: Harness, skill: string): string {
   return harness === 'claude' ? `${PLUGIN}:${skill}` : skill;
 }
 
-/** In Claude Code, the model and effort the lead passes when it starts each subagent. */
-function modelLines(harness: Harness, agents: WorkflowConfig['agents']): string[] {
-  if (harness !== 'claude' || typeof agents !== 'object' || agents === null) {
-    return [];
+/** Subagent model parameters the lead passes when it starts each subagent. */
+function modelLines(harness: Harness, resolved: ResolvedProfile): string[] {
+  if (harness === 'claude') {
+    const rows = Object.entries(resolved.claude).flatMap(([name, settings]) => {
+      const parts = [
+        typeof settings?.model === 'string' ? `\`model: "${settings.model}"\`` : undefined,
+        typeof settings?.effort === 'string' ? `\`effort: "${settings.effort}"\`` : undefined,
+      ].filter(Boolean);
+      const id = (AGENTS as readonly string[]).includes(name) ? agentName(harness, name) : name;
+
+      return parts.length ? [`  - \`${id}\`: ${parts.join(', ')}`] : [];
+    });
+
+    return rows.length
+      ? ['- When you start one of these subagents, pass these Agent tool parameters:', ...rows]
+      : [];
   }
 
-  const rows = Object.entries(agents).flatMap(([name, settings]) => {
-    const parts = [
-      typeof settings?.model === 'string' ? `\`model: "${settings.model}"\`` : undefined,
-      typeof settings?.effort === 'string' ? `\`effort: "${settings.effort}"\`` : undefined,
-    ].filter(Boolean);
-    const id = (AGENTS as readonly string[]).includes(name) ? agentName(harness, name) : name;
+  if (harness === 'antigravity') {
+    const rows = Object.entries(resolved.antigravity).flatMap(([name, settings]) => {
+      if (!isAntigravityModel(settings?.model)) {
+        return [];
+      }
 
-    return parts.length ? [`  - \`${id}\`: ${parts.join(', ')}`] : [];
-  });
+      return [`  - \`${name}\`: \`Model: "${settings.model}"\``];
+    });
 
-  return rows.length
-    ? ['- When you start one of these subagents, pass these Agent tool parameters:', ...rows]
-    : [];
+    return rows.length
+      ? [
+          '- When you start one of these subagents, pass these `invoke_subagent` parameters:',
+          ...rows,
+        ]
+      : [];
+  }
+
+  return [];
 }
 
 /**
  * The short brief the lead session always carries. The full flow lives in the
  * `workflow` skill, loaded only when a request needs it.
  */
-export function leadBrief(harness: Harness, loaded: LoadedConfig | undefined): string {
+export function leadBrief(
+  harness: Harness,
+  loaded: LoadedConfig | undefined,
+  options?: { home?: string },
+): string {
   const skill = (name: string) => `\`${skillName(harness, name)}\``;
   const agent = (name: string) => `\`${agentName(harness, name)}\``;
 
@@ -51,6 +78,10 @@ export function leadBrief(harness: Harness, loaded: LoadedConfig | undefined): s
       `If the user asks to set up the workflow, load the ${skill('workflow-setup')} skill. Otherwise ignore the plugin.`,
     ].join('\n');
   }
+
+  const resolved = resolveProfile(loaded.root, loaded.config, options);
+  const hasProfiles =
+    resolved.active !== DEFAULT_PROFILE || Object.keys(resolved.profiles).length > 0;
 
   return [
     '# agent-workflow',
@@ -68,12 +99,18 @@ export function leadBrief(harness: Harness, loaded: LoadedConfig | undefined): s
           `- Start a subagent with \`invoke_subagent\`, its name as the \`TypeName\`. Send it a follow-up with \`send_message\` to its conversation ID: it wakes with its context.`,
         ]
       : []),
-    ...modelLines(harness, loaded.config.agents),
+    ...(hasProfiles
+      ? [
+          `- Active model profile: \`${resolved.active}\`. Use the ${skill('profile')} skill (\`/${skillName(harness, 'profile')}\`) to view or switch model profiles on the fly.`,
+        ]
+      : []),
+    ...modelLines(harness, resolved),
     ...(loaded.error
       ? [
           '',
           `**\`${CONFIG_PATH}\` is not valid (${loaded.error}).** Its settings, the worker guard's gate and its deny rules do not apply until it is fixed. Tell the user.`,
         ]
       : []),
+    ...(resolved.error ? ['', `**Model profile warning:** ${resolved.error}. Tell the user.`] : []),
   ].join('\n');
 }

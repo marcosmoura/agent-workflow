@@ -2,6 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 export const CONFIG_PATH = '.agents/workflow.json';
+export const LOCAL_CONFIG_PATH = '.agents/workflow.local.json';
+
+export type Harness = 'claude' | 'opencode' | 'antigravity';
 
 export type GuardRule = { pattern: string; reason: string };
 
@@ -10,6 +13,22 @@ export type Commands = string | string[];
 
 /** One package's checks: commands with `{package}`, or a map from area to commands. */
 export type PackageChecks = Commands | Record<string, Commands>;
+
+export type ClaudeAgentModel = { model?: string; effort?: string };
+export type OpenCodeAgentModel = { model?: string };
+export type AntigravityModel = 'inherit' | 'flash_lite' | 'flash' | 'pro';
+export type AntigravityAgentModel = { model?: AntigravityModel };
+
+export type ModelProfile = {
+  description?: string;
+  claude?: Record<string, ClaudeAgentModel>;
+  opencode?: Record<string, OpenCodeAgentModel>;
+  antigravity?: Record<string, AntigravityAgentModel>;
+};
+
+export type LocalConfig = {
+  profile?: string;
+};
 
 export type WorkflowConfig = {
   mainBranch?: string;
@@ -23,7 +42,9 @@ export type WorkflowConfig = {
   sizing?: { simpleTaskTokens?: number };
   workers?: { maxParallel?: number };
   review?: { scope?: 'sub-spec' | 'branch' };
-  agents?: Record<string, { model?: string; effort?: string }>;
+  agents?: Record<string, ClaudeAgentModel>;
+  profile?: string;
+  profiles?: Record<string, ModelProfile>;
   worktrees?: { dir?: string; setup?: string[] };
   checks?: {
     gate?: Commands;

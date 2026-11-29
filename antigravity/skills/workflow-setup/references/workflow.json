@@ -9,6 +9,38 @@
     "reviewer": { "model": "opus", "effort": "medium" },
     "spec-reviewer": { "model": "opus", "effort": "medium" }
   },
+  "profiles": {
+    "fast": {
+      "description": "Lower-cost, faster models for routine work",
+      "claude": {
+        "explorer": { "model": "haiku" },
+        "worker": { "model": "sonnet", "effort": "low" },
+        "reviewer": { "model": "sonnet", "effort": "medium" },
+        "spec-reviewer": { "model": "sonnet", "effort": "medium" }
+      },
+      "antigravity": {
+        "explorer": { "model": "flash_lite" },
+        "worker": { "model": "flash" },
+        "reviewer": { "model": "flash" },
+        "spec-reviewer": { "model": "flash" }
+      }
+    },
+    "thorough": {
+      "description": "Strongest models for complex work and reviews",
+      "claude": {
+        "explorer": { "model": "sonnet" },
+        "worker": { "model": "opus", "effort": "high" },
+        "reviewer": { "model": "opus", "effort": "high" },
+        "spec-reviewer": { "model": "opus", "effort": "high" }
+      },
+      "antigravity": {
+        "explorer": { "model": "flash" },
+        "worker": { "model": "pro" },
+        "reviewer": { "model": "pro" },
+        "spec-reviewer": { "model": "pro" }
+      }
+    }
+  },
   "worktrees": {
     "setup": ["cd {worktree} && npm install"]
   },

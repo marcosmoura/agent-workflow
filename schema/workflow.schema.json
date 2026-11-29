@@ -85,7 +85,7 @@
     },
     "agents": {
       "type": "object",
-      "description": "Model and effort per subagent in Claude Code, passed when the lead starts it. Unset: the session's model. OpenCode reads models from its own config.",
+      "description": "Default model and effort per subagent in Claude Code when no named profile is active, passed when the lead starts it. Unset: the session's model. OpenCode reads models from its own config or the active profile.",
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
@@ -95,6 +95,71 @@
             "description": "A Claude Code model alias: sonnet, opus, haiku or fable."
           },
           "effort": { "enum": ["low", "medium", "high", "xhigh", "max"] }
+        }
+      }
+    },
+    "profile": {
+      "type": "string",
+      "description": "Default active model profile for this repository (overridden by .agents/workflow.local.json). Use \"default\" for base settings."
+    },
+    "profiles": {
+      "type": "object",
+      "description": "Named model profiles defining per-harness subagent model combinations. Merged over ~/.config/agent-workflow/profiles.json. The name \"default\" is reserved.",
+      "propertyNames": {
+        "not": { "const": "default" }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "Short summary shown when listing or picking profiles."
+          },
+          "claude": {
+            "type": "object",
+            "description": "Subagent model and effort overrides for Claude Code.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "type": "string",
+                  "description": "A Claude Code model alias (sonnet, opus, haiku, fable) or model ID."
+                },
+                "effort": { "enum": ["low", "medium", "high", "xhigh", "max"] }
+              }
+            }
+          },
+          "opencode": {
+            "type": "object",
+            "description": "Subagent model overrides for OpenCode.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "type": "string",
+                  "pattern": "^[^/\\s#]+/[^\\s#]+(#[^\\s#]+)?$",
+                  "description": "An OpenCode model reference: provider/model or provider/model#variant."
+                }
+              }
+            }
+          },
+          "antigravity": {
+            "type": "object",
+            "description": "Subagent Model overrides for Google Antigravity's invoke_subagent tool.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "enum": ["inherit", "flash_lite", "flash", "pro"],
+                  "description": "Antigravity invoke_subagent Model tier."
+                }
+              }
+            }
+          }
         }
       }
     },
