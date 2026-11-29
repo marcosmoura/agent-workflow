@@ -21,7 +21,7 @@ The same Markdown files serve both harnesses. Claude Code loads them as a plugin
 
 ## Install
 
-All three tools install prebuilt releases from [github.com/marcosmoura/agent-workflow](https://github.com/marcosmoura/agent-workflow) (`release` branch for the latest build, or a version tag such as `v0.2.0` to pin a release). The Claude Code hooks need Node.js. Generated `dist/` and `antigravity/` artifacts are gitignored on `main` and published automatically by `.github/workflows/release.yml`.
+All three tools install prebuilt releases from [github.com/marcosmoura/agent-workflow](https://github.com/marcosmoura/agent-workflow) (`release` branch for the latest release, or a prebuilt release tag such as `release-v0.2.0` to pin a version). The Claude Code hooks need Node.js. Generated `dist/` and `antigravity/` artifacts are gitignored on `main` and published automatically on every Release Please release by `.github/workflows/release.yml`.
 
 ### Claude Code
 
@@ -83,11 +83,11 @@ Add the plugin to the repository's `.opencode/opencode.jsonc`:
 }
 ```
 
-`#release` follows the latest built `main`; a tag (e.g. `#v0.2.0`) pins a version. Options: `restrictLead` (default `false`), `subagents` (the repository's own subagents the lead may still start under `restrictLead`), `lead` (the lead agent, default `build`). Turn built-in agents off in the config itself (`"disabled": true`): OpenCode applies config entries after plugins, so a plugin cannot remove an agent that any config file names.
+`#release` follows the latest released build; a tag (e.g. `#release-v0.2.0`) pins a version. Options: `restrictLead` (default `false`), `subagents` (the repository's own subagents the lead may still start under `restrictLead`), `lead` (the lead agent, default `build`). Turn built-in agents off in the config itself (`"disabled": true`): OpenCode applies config entries after plugins, so a plugin cannot remove an agent that any config file names.
 
 ### Google Antigravity
 
-Install the `antigravity/` folder from the `release` branch (or a version tag such as `v0.2.0`), which works in the Antigravity App, CLI and IDE:
+Install the `antigravity/` folder from the `release` branch (or a prebuilt release tag such as `release-v0.2.0`), which works in the Antigravity App, CLI and IDE:
 
 ```bash
 agy plugin install https://github.com/marcosmoura/agent-workflow/tree/release/antigravity

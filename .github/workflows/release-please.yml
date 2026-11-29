@@ -1,0 +1,94 @@
+name: Release Please
+
+on:
+  push:
+    branches:
+      - main
+      - 'release-please--branches--main*'
+
+permissions:
+  contents: read
+
+jobs:
+  release-please:
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-24.04
+    steps:
+      # A personal access token, not GITHUB_TOKEN: pull requests and tags made with
+      # GITHUB_TOKEN trigger no workflows, so CI and release.yml would never run.
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+
+  # On release-please's branch: format the files release-please writes so
+  # `oxfmt --check` passes on the release PR. Two jobs keep RELEASE_PLEASE_TOKEN
+  # off the runner that executes checkout/tooling.
+  prepare:
+    if: startsWith(github.ref_name, 'release-please--branches--main')
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: release-please-fix-up
+      cancel-in-progress: true
+    outputs:
+      changed: ${{ steps.collect.outputs.changed }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Format files written by release-please
+        run: bunx oxfmt CHANGELOG.md .release-please-manifest.json package.json .claude-plugin/plugin.json
+      - name: Collect what changed
+        id: collect
+        run: |
+          mkdir -p fixed/.claude-plugin
+          changed=false
+          for file in CHANGELOG.md .release-please-manifest.json package.json .claude-plugin/plugin.json; do
+            if [ ! -f "$file" ] || git diff --quiet -- "$file"; then
+              continue
+            fi
+            cp "$file" "fixed/$file"
+            git rev-parse "HEAD:$file" > "fixed/$file.sha"
+            changed=true
+          done
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+      - if: steps.collect.outputs.changed == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fix-up
+          path: fixed/
+          include-hidden-files: true
+          retention-days: 1
+
+  # Commits through the API as the token's owner, so CI runs again.
+  commit:
+    needs: prepare
+    if: needs.prepare.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: release-please-fix-up
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: fix-up
+          path: fixed
+      - name: Commit what changed
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          for file in CHANGELOG.md .release-please-manifest.json package.json .claude-plugin/plugin.json; do
+            if [ ! -f "fixed/$file" ]; then
+              continue
+            fi
+            base64 -w0 "fixed/$file" | jq -Rs \
+              --arg message "chore(repo): format $file" \
+              --arg sha "$(tr -d '\n' < "fixed/$file.sha")" \
+              --arg branch "$BRANCH" \
+              '{message: $message, content: ., sha: $sha, branch: $branch}' |
+              gh api --method PUT "repos/$GH_REPO/contents/$file" --input - >/dev/null
+          done
