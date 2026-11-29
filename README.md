@@ -65,15 +65,22 @@ Add the plugin to the repository's `.opencode/opencode.jsonc`:
     {
       "package": "github:marcosmoura/agent-workflow#main",
       "options": {
-        "disable": ["explore", "general"], // optional: agents to remove
         "restrictLead": true, // optional: the lead starts only the workflow's subagents
       },
     },
   ],
+  "agents": {
+    // optional: turn off the built-in agents, so the workflow's explorer is used
+    "plan": { "disabled": true },
+    "explore": { "disabled": true },
+    "general": { "disabled": true },
+    // the plugin sets no models
+    "worker": { "model": "<provider>/<model>" },
+  },
 }
 ```
 
-A branch (`#main`) follows updates; a tag or commit hash pins a version. Options: `disable` (agent IDs to remove), `restrictLead` (default `false`), `subagents` (the repository's own subagents the lead may still start under `restrictLead`), `lead` (the lead agent, default `build`). The plugin sets no models: set them per agent in the repository's OpenCode config (`agents.worker.model`, ...).
+A branch (`#main`) follows updates; a tag or commit hash pins a version. Options: `restrictLead` (default `false`), `subagents` (the repository's own subagents the lead may still start under `restrictLead`), `lead` (the lead agent, default `build`). Turn built-in agents off in the config itself (`"disabled": true`): OpenCode applies config entries after plugins, so a plugin cannot remove an agent that any config file names.
 
 While developing the plugin, point either tool at your clone instead: `claude --plugin-dir <clone>`, or a path to the clone in `plugins`.
 

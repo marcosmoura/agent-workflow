@@ -32,7 +32,7 @@ In one message, with a recommendation for each:
 - where specs and docs live (defaults: `docs/specs`, `docs/roadmap`, `docs/index.md`, `docs/features`);
 - the most workers at once (default 3; 1 builds a spec's sub-specs one at a time);
 - which model and effort each subagent uses. The plugin sets none. In Claude Code they go in `.agents/workflow.json` under `agents.<agent>` (`model`: `sonnet`, `opus`, `haiku` or `fable`; `effort`), and the lead passes them when it starts the subagent. In OpenCode they go in `.opencode/opencode.jsonc` under `agents.<agent>.model`. Recommend a small model for `explorer`, a mid one for `worker` and the strongest for the reviewers;
-- in OpenCode, whether to turn off the built-in `explore`, `general` and `plan` agents so the workflow's `explorer` is used and the lead is the only primary agent (plugin option `disable`), and whether to let the lead start only the workflow's subagents (plugin option `restrictLead`, with the repository's own subagents in the `subagents` option).
+- in OpenCode, whether to turn off the built-in `explore`, `general` and `plan` agents so the workflow's `explorer` is used and the lead is the only primary agent (`"disabled": true` under `agents.<name>` in `.opencode/opencode.jsonc`; a plugin cannot remove them, because config entries apply after plugins), and whether to let the lead start only the workflow's subagents (plugin option `restrictLead`, with the repository's own subagents in the `subagents` option).
 
 ## 3. Write
 

@@ -17,8 +17,6 @@ import { guardWorkerCommand, isWorker } from '../core/guard.ts';
 import { leadBrief } from '../core/lead.ts';
 
 type Options = {
-  /** Agents to remove, such as the built-in `explore`, `general` or `plan`. */
-  disable?: string[];
   /** Let the lead start only the workflow's subagents and those in `subagents`. */
   restrictLead?: boolean;
   /** The repository's own subagents the lead may also start under `restrictLead`. */
@@ -123,10 +121,6 @@ export default {
         editor.update(lead, (info) => {
           info.instructions = withText(info.instructions, leadBrief('opencode', loaded), 'end');
         });
-      }
-
-      for (const id of options.disable ?? []) {
-        editor.remove(id);
       }
     });
 

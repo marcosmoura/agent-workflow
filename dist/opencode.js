@@ -261,9 +261,6 @@ var opencode_default = {
           info.instructions = withText(info.instructions, leadBrief("opencode", loaded), "end");
         });
       }
-      for (const id of options.disable ?? []) {
-        editor.remove(id);
-      }
     });
     await ctx.skill.transform((editor) => {
       for (const skill of skills) {
