@@ -2,6 +2,13 @@
   "$schema": "https://raw.githubusercontent.com/marcosmoura/agent-workflow/main/schema/workflow.schema.json",
   "mainBranch": "main",
   "roadmap": { "enabled": false },
+  "review": { "scope": "sub-spec" },
+  "agents": {
+    "explorer": { "model": "haiku" },
+    "worker": { "model": "sonnet", "effort": "medium" },
+    "reviewer": { "model": "opus", "effort": "medium" },
+    "spec-reviewer": { "model": "opus", "effort": "medium" }
+  },
   "worktrees": {
     "setup": ["cd {worktree} && npm install"]
   },

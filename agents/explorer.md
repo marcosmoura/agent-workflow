@@ -2,7 +2,6 @@
 name: explorer
 description: 'Read-only. Answers one question about the code or docs (where something lives, how it works, what calls it) with file:line references.'
 tools: Read, Grep, Glob, Bash
-model: haiku
 maxTurns: 30
 color: cyan
 ---

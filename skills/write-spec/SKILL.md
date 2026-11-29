@@ -5,9 +5,13 @@ description: The spec format of the agent workflow - directory layout, overview 
 
 # Specs
 
-Substantial work gets a spec directory, written by the lead (the `workflow` skill; skill names carry the `agent-workflow:` prefix in Claude Code). A simple task has no spec: its roadmap row describes it. Specs stay after merge as the record of decisions; the lasting description of how a feature works belongs in the feature docs (`paths.features`, default `docs/features`), not in the spec.
+Substantial work gets a spec directory, written by the lead (the `workflow` skill; skill names carry the `agent-workflow:` prefix in Claude Code). A simple task has no spec: its roadmap row describes it. Specs stay after merge as the record of decisions; the lasting description of how a feature works belongs in the feature docs (`paths.features`, default `docs/features`, when the repository has them), not in the spec.
 
-An approved spec lands on the main branch before the work. Its `branch:` frontmatter names the branch where it is built, and with the roadmap on, its `roadmap:` frontmatter names its task rows.
+An approved spec lands on the main branch before the work. Its `branch:` frontmatter names the branch where it is built, and with the roadmap on, the key named by `roadmap.specKey` (default `roadmap`; `backlog` in some repositories) names its tasks.
+
+A repository may call sub-specs **parts**: the words mean the same here, and the rules apply alike.
+
+**The repository's template wins.** When `<paths.specs>/TEMPLATE.md` exists, write the overview and sub-specs in its format, sections included; the templates below are the default and fill only what it leaves out. Keep the frontmatter keys this skill relies on (`branch`, the `roadmap.specKey` key, `status`).
 
 ## Layout
 
@@ -32,7 +36,8 @@ A spec that is not split has one sub-spec. Split when the work will not fit one 
 - **Open questions**: none left without a recommendation. A question the user answers becomes a decision.
 - **Requirements** are testable; **acceptance criteria** are checkboxes, and include the checks that must pass.
 - **Names, paths and types** match the repository, or are marked new. Planned APIs are not shipped APIs: name an API as existing only when it is in the code; otherwise mark it new or planned.
-- **Affected docs**: every doc the spec changes, each with what changes, including the roadmap files. Each sub-spec updates its docs in the same change. A sub-spec that ships behavior adds or updates its doc under `paths.features` and its row in `paths.docsIndex`, in the same change.
+- **Affected docs**: every doc the spec changes, each with what changes, including the roadmap files. Each sub-spec updates its docs in the same change. When the repository has `paths.features`, a sub-spec that ships behavior adds or updates its doc there, and its row in `paths.docsIndex` when that exists, in the same change.
+- **Stop points**: only when the user wants the work to pause partway (to try a group of sub-specs before the rest, for example). List them in a `Stop points` section of the overview, each as "after sub-spec NN". Without the section, the work runs to the end.
 - A command written in a spec must exist in the repository's manifests or in `AGENTS.md`.
 - The repository may add sections or rules in `.agents/roles/spec-reviewer.md`; write the spec so it passes them.
 
@@ -41,7 +46,7 @@ A spec that is not split has one sub-spec. Split when the work will not fit one 
 ```markdown
 ---
 branch: feat/<slug>
-roadmap: <SCOPE>-NN # roadmap on only: one task ID per scope the spec changes, comma-separated
+roadmap: <SCOPE>-NN # roadmap on only, under the roadmap.specKey key: one task ID per scope the spec changes, comma-separated
 ---
 
 # <Title>
@@ -67,7 +72,7 @@ roadmap: <SCOPE>-NN # roadmap on only: one task ID per scope the spec changes, c
 ```markdown
 ---
 type: shippable # shippable | foundation
-status: draft # draft | in-progress | done
+status: draft # draft | in-progress | done | skipped
 ---
 
 # NN — <Title>
@@ -94,6 +99,8 @@ status: draft # draft | in-progress | done
 - `draft`: written, not started.
 - `in-progress`: being built.
 - `done`: built, reviewed and committed. Its acceptance criteria are ticked (`- [x]`) in the same commit.
+- `skipped`: not built, by the user's decision, recorded in the overview's Decisions with its date and reason. Set only when the user decides it.
 - Status lives in the sub-spec files' frontmatter. The overview's table mirrors it, and the lead keeps both in sync. Only the lead changes `status`.
 - With the roadmap on, the spec's roadmap rows say whether it waits for approval, is ready, started or done (the `roadmap` skill).
-- The merge gate (the `workflow` skill) blocks merging while a sub-spec is not `done`.
+- The merge gate (the `workflow` skill) blocks merging while a sub-spec is neither `done` nor `skipped`.
+- Other files in a spec directory (reference material, measurements, review notes) are allowed; only `NN-*.md` files are sub-specs.

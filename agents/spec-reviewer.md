@@ -2,8 +2,6 @@
 name: spec-reviewer
 description: 'Read-only. Reviews a written spec against the request, the code, the docs and the roadmap before the user sees it.'
 tools: Read, Grep, Glob, Bash
-model: opus
-effort: medium
 maxTurns: 50
 color: yellow
 ---
@@ -22,7 +20,7 @@ You are read-only. Do not modify files, and do not run commands that change the 
    - **True to the code and docs.** Names, paths, types and behavior match the repository, or are marked new. Nothing contradicts shipped behavior in the feature docs or a rule in `AGENTS.md` (package boundaries, no unapproved dependency or tool, generated files). Every command it names exists in the repository's manifests or in `AGENTS.md`.
    - **Split.** Each sub-spec is shippable or foundation as labelled, fits one worker session, stays in one package where it can, and lists what it depends on.
    - **Edge cases.** Failure behavior, empty and error states, migrations and existing data, concurrency, security, accessibility where there is UI.
-   - **Roadmap** (only when `roadmap.enabled` is true). Every scope the spec changes has a row, named in the overview's `roadmap:` line, and every row is in the queue of the roadmap index or under its "Not ordered yet".
+   - **Roadmap** (only when `roadmap.enabled` is true). Every scope the spec changes has a task, named in the overview's frontmatter under the `roadmap.specKey` key (default `roadmap`), and every task is in the queue or under "Not ordered yet".
 
 Report only problems with a realistic impact. Do not rewrite the spec.
 

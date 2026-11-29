@@ -3,9 +3,9 @@
 // brief, and applies the worker shell guard.
 //
 // Only types are imported from `@opencode/plugin`, so the plugin loads without
-// installing its dependencies.
+// installing its dependencies. Bun bundles it into `dist/opencode.js`.
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,13 +19,28 @@ import { leadBrief } from '../core/lead.ts';
 type Options = {
   /** Agents to remove, such as the built-in `explore`, `general` or `plan`. */
   disable?: string[];
-  /** Let the lead start only the workflow's subagents. */
+  /** Let the lead start only the workflow's subagents and those in `subagents`. */
   restrictLead?: boolean;
+  /** The repository's own subagents the lead may also start under `restrictLead`. */
+  subagents?: string[];
   /** The lead agent. Defaults to `build`. */
   lead?: string;
 };
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+/** The plugin's root: the nearest folder above this file that holds `.claude-plugin`. */
+function findRoot(start: string): string {
+  for (let dir = start; ; dir = dirname(dir)) {
+    if (existsSync(join(dir, '.claude-plugin'))) {
+      return dir;
+    }
+
+    if (dirname(dir) === dir) {
+      return start;
+    }
+  }
+}
+
+const ROOT = findRoot(dirname(fileURLToPath(import.meta.url)));
 const READ_ONLY = new Set(['spec-reviewer', 'reviewer', 'explorer']);
 const SHELL_TOOLS = new Set(['bash', 'shell']);
 
@@ -148,7 +163,10 @@ export default {
       }
 
       if (event.agent === lead && options.restrictLead && loaded && event.action === 'subagent') {
-        const other = event.resources.find((resource) => !workflowAgents.has(resource));
+        const allowed = new Set(Array.isArray(options.subagents) ? options.subagents : []);
+        const other = event.resources.find(
+          (resource) => !workflowAgents.has(resource) && !allowed.has(resource),
+        );
 
         if (other) {
           deny(`the lead starts only the workflow's subagents, not \`${other}\`.`);

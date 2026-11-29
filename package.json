@@ -13,6 +13,7 @@
     "LICENSE",
     ".claude-plugin",
     "agents",
+    "dist",
     "hooks",
     "schema",
     "scripts",
@@ -22,16 +23,17 @@
   ],
   "type": "module",
   "exports": {
-    ".": "./src/opencode/index.ts"
+    ".": "./dist/opencode.js"
   },
   "scripts": {
+    "build": "bun scripts/build.ts",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "validate": "claude plugin validate .",
-    "check": "bun run format:check && bun run lint && bun run typecheck && bun test && claude plugin validate ."
+    "check": "bun run build && bun run format:check && bun run lint && bun run typecheck && bun test && claude plugin validate ."
   },
   "devDependencies": {
     "@opencode/plugin": "2.4.2",

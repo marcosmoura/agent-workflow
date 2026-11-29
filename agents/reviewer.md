@@ -2,8 +2,6 @@
 name: reviewer
 description: 'Read-only. Reviews finished work (a sub-spec or a simple task) against its spec or task description, before it is committed.'
 tools: Read, Grep, Glob, Bash
-model: opus
-effort: medium
 maxTurns: 80
 color: red
 ---
@@ -18,7 +16,7 @@ You are read-only. Do not modify files, and do not run commands that change the 
 2. Read the diff the lead names, once: by default `git diff HEAD` plus the untracked files from `git status`, limited to the paths the lead gives. Open the surrounding code only where a possible finding depends on it.
 3. Check that every acceptance criterion is met. Look for regressions, edge cases, races, error handling problems, data integrity issues, missing or weak tests, and docs that no longer match the behavior.
 4. Check the boundaries in `AGENTS.md`: the change stays in its owning package or module, adds no dependency, tool, lint rule or test runner the task did not approve, pins new versions the way the repository pins them, keeps package-specific settings out of shared root configs, and touches no generated or protected files.
-5. Run a check only to settle a doubt, scoped to one package (the `checks.package` command of `.agents/workflow.json`). The lead runs the full gate. Never run a formatter or any fix command.
+5. Run a check only to settle a doubt, scoped to one package or area (a `checks.package` command of `.agents/workflow.json`). The lead runs the full gate. Never run a formatter or any fix command.
 
 Report only problems with a realistic impact.
 

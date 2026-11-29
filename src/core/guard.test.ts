@@ -25,10 +25,29 @@ describe('guardWorkerCommand', () => {
     expect(guardWorkerCommand('npm run check', false, template)).toContain('gate');
   });
 
+  test('refuses every command of a gate list and lets area checks run', () => {
+    const areas: WorkflowConfig = {
+      checks: {
+        gate: ['bun run lint', 'bun run format:check', 'bun run test'],
+        package: { ui: ['bun run lint:ui', 'bun run test:ui'], native: 'bun run test:native' },
+      },
+    };
+
+    expect(guardWorkerCommand('bun run lint', false, areas)).toContain('ui: `bun run lint:ui`');
+    expect(guardWorkerCommand('bun run test', false, areas)).toContain('gate');
+    expect(guardWorkerCommand('bun run lint:ui', false, areas)).toBeUndefined();
+    expect(guardWorkerCommand('bun run test:native', false, areas)).toBeUndefined();
+  });
+
   test('sees the gate behind environment variables and wrappers', () => {
     for (const command of [
       'CI=1 bun run check',
       'timeout 600 bun run check',
+      'timeout -k 5 600 bun run check',
+      'nice -n 19 bun run check',
+      'nice -10 bun run check',
+      'nohup bun run check',
+      'time -p bun run check',
       'env bun run check',
     ]) {
       expect(guardWorkerCommand(command, false, config)).toContain('gate');

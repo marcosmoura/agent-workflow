@@ -5,6 +5,12 @@ export const CONFIG_PATH = '.agents/workflow.json';
 
 export type GuardRule = { pattern: string; reason: string };
 
+/** One command, or several run in order. */
+export type Commands = string | string[];
+
+/** One package's checks: commands with `{package}`, or a map from area to commands. */
+export type PackageChecks = Commands | Record<string, Commands>;
+
 export type WorkflowConfig = {
   mainBranch?: string;
   paths?: {
@@ -13,15 +19,17 @@ export type WorkflowConfig = {
     roadmap?: string;
     features?: string;
   };
-  roadmap?: { enabled?: boolean };
+  roadmap?: { enabled?: boolean; specKey?: string };
   sizing?: { simpleTaskTokens?: number };
   workers?: { maxParallel?: number };
+  review?: { scope?: 'sub-spec' | 'branch' };
+  agents?: Record<string, { model?: string; effort?: string }>;
   worktrees?: { dir?: string; setup?: string[] };
   checks?: {
-    gate?: string;
-    package?: string;
+    gate?: Commands;
+    package?: PackageChecks;
     format?: string;
-    docsOnly?: string;
+    docsOnly?: Commands;
     conditional?: { when: string; command: string }[];
   };
   commits?: {

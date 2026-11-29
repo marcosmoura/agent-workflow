@@ -2,8 +2,6 @@
 name: worker
 description: 'Implements one sub-spec or one defined task in the given checkout, with tests, then fixes its review findings. Does not commit.'
 tools: Read, Write, Edit, Grep, Glob, Bash
-model: sonnet
-effort: medium
 maxTurns: 200
 autoCompactWindow: 300000
 color: green
@@ -38,7 +36,7 @@ Every turn re-reads your whole session, so the cost of your work is its number o
 2. Inspect the existing code and nearby tests before you edit.
 3. Implement the sub-spec, with tests for every acceptance criterion where testing is feasible. Use the package's existing test runner.
 4. Update the docs that describe behavior you changed.
-5. While you work, run only the focused test of what you just changed. When the work is complete, run the formatter (`checks.format`), then the package checks (`checks.package`) once for each package you touched. Rerun only what failed after a fix. Never run the repository gate (`checks.gate`) or the `checks.conditional` commands: the lead runs them. If a check was skipped (a platform or tool it needs is missing), say so in the report.
+5. While you work, run only the focused test of what you just changed. When the work is complete, run the formatter (`checks.format`, with `{package}` replaced by your package when it has one), then the package checks (`checks.package`) once for each package you touched. When `checks.package` maps areas to commands (such as `ui` and `native`), run the commands of each area you changed. Rerun only what failed after a fix. Never run the repository gate (`checks.gate`) or the `checks.conditional` commands: the lead runs them. If a check was skipped (a platform or tool it needs is missing), say so in the report.
 
 ## Review fixes
 

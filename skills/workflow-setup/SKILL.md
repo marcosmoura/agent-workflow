@@ -12,8 +12,12 @@ The plugin carries the rules (the `workflow`, `write-spec` and `roadmap` skills 
 Read `AGENTS.md` (or `CLAUDE.md`), the README, the manifests (`package.json`, `Cargo.toml`, `Makefile`, `justfile`, `pyproject.toml`, ...), the Git hook config and the docs index if there is one. Find:
 
 - the main branch (`git symbolic-ref refs/remotes/origin/HEAD`, else `main`);
-- the command that checks everything before a commit (the **gate**), the command that checks one package (with the package as `{package}`), the formatter, a check for docs-only changes, and extra checks that run only for some changes (end-to-end tests, for example);
+- the commands that check everything before a commit (the **gate**; a list when no single script runs them all), the commands that check one package (with the package as `{package}`) or one area (a map such as `{ "ui": [...], "native": [...] }` when the repository splits by area, not by package), the formatter (with `{package}` when it can format one package), a check for docs-only changes (leave it out when the git hooks already cover them), and extra checks that run only for some changes (end-to-end tests, for example);
 - whether it is a monorepo, and how a package is named in the package command;
+- the review habit: each sub-spec before its commit (`review.scope: "sub-spec"`, the default) or the whole branch at the end (`"branch"`);
+- an existing task list (a roadmap folder, or a single backlog file), its layout, and the frontmatter key specs use to name their task (`roadmap.specKey`);
+- an existing spec template (`<paths.specs>/TEMPLATE.md`), which the `write-spec` skill follows;
+- whether `.gitignore` would hide `.agents/workflow.json` or `.agents/roles/` (for example an `.agents/*` line): `git check-ignore -v .agents/workflow.json`;
 - whether commits follow Conventional Commits (a commitlint config, or the history: `git log --oneline -30`), and which scopes are allowed (a commitlint `scope-enum`): `commits.specScope` and the setup commit must use allowed scopes, so pick from them or ask;
 - what a new worktree needs before it builds (installing dependencies, copying build caches).
 
@@ -24,17 +28,18 @@ Use only commands that exist in the repository. Never invent one: leave a key ou
 In one message, with a recommendation for each:
 
 - the commands you found, for the user to confirm;
-- whether to keep a **roadmap** (an ordered queue of tasks across scopes; recommended when the repository has several packages or a long backlog), and its scopes;
+- whether to keep a **roadmap** (an ordered queue of tasks; recommended when the repository has several packages or a long backlog), as a folder with scopes or a single file;
 - where specs and docs live (defaults: `docs/specs`, `docs/roadmap`, `docs/index.md`, `docs/features`);
-- the most workers at once (default 3);
-- in OpenCode, whether to turn off the built-in `explore`, `general` and `plan` agents so the workflow's `explorer` is used and the lead is the only primary agent (plugin option `disable`), and whether to let the lead start only the workflow's subagents (plugin option `restrictLead`). Also which model each subagent uses (`agents.<agent>.model` in `.opencode/opencode.jsonc`; the plugin sets none). Recommend a small model for `explorer`, a mid one for `worker` and the strongest for the reviewers, as the Claude Code agents use.
+- the most workers at once (default 3; 1 builds a spec's sub-specs one at a time);
+- which model and effort each subagent uses. The plugin sets none. In Claude Code they go in `.agents/workflow.json` under `agents.<agent>` (`model`: `sonnet`, `opus`, `haiku` or `fable`; `effort`), and the lead passes them when it starts the subagent. In OpenCode they go in `.opencode/opencode.jsonc` under `agents.<agent>.model`. Recommend a small model for `explorer`, a mid one for `worker` and the strongest for the reviewers;
+- in OpenCode, whether to turn off the built-in `explore`, `general` and `plan` agents so the workflow's `explorer` is used and the lead is the only primary agent (plugin option `disable`), and whether to let the lead start only the workflow's subagents (plugin option `restrictLead`, with the repository's own subagents in the `subagents` option).
 
 ## 3. Write
 
 1. `.agents/workflow.json`, shaped like the example `${CLAUDE_PLUGIN_ROOT}/templates/workflow.json` (keep its `$schema` line; its commands are placeholders, never copy them), with only the keys that differ from the defaults or that the repository needs (the schema, with every key and default, is `${CLAUDE_PLUGIN_ROOT}/schema/workflow.schema.json`). Add a `guard.deny` rule for each command, besides the gate, that would run every package (an unfiltered test run, for example), with a reason that names the command to run instead.
-2. With the roadmap: `<paths.roadmap>/index.md` and one file per scope, in the formats of the `roadmap` skill, with empty tables.
+2. With a new roadmap: `<paths.roadmap>/index.md` and one file per scope, or the single file, in the formats of the `roadmap` skill, with empty tables. An existing one stays as it is.
 3. Create `paths.specs` with a `.gitkeep` if it does not exist.
-4. Add the worktrees directory (default `.worktrees/`) to `.gitignore`, and to the ignore lists of formatters and linters that would otherwise scan it.
+4. Add the worktrees directory (default `.worktrees/`) to `.gitignore`, and to the ignore lists of formatters and linters that would otherwise scan it. If `.gitignore` hides `.agents/workflow.json` or `.agents/roles/`, add `!` exceptions for them.
 5. In `AGENTS.md`, add a short `## Workflow` section:
 
    ```markdown

@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun \"${CLAUDE_PLUGIN_ROOT}/scripts/claude-hook.ts\" session-start"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/claude-hook.js\" session-start"
           }
         ]
       }
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun \"${CLAUDE_PLUGIN_ROOT}/scripts/claude-hook.ts\" pre-tool-use"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/claude-hook.js\" pre-tool-use"
           }
         ]
       }

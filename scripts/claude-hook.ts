@@ -15,8 +15,22 @@ type HookInput = {
   tool_input?: { command?: string; run_in_background?: boolean };
 };
 
+async function readInput(): Promise<HookInput> {
+  let text = '';
+
+  for await (const chunk of process.stdin) {
+    text += String(chunk);
+  }
+
+  try {
+    return JSON.parse(text) as HookInput;
+  } catch {
+    return {};
+  }
+}
+
 const event = process.argv[2];
-const input = (await Bun.stdin.json().catch(() => ({}))) as HookInput;
+const input = await readInput();
 const project = process.env.CLAUDE_PROJECT_DIR;
 const cwd = input.cwd ?? project ?? process.cwd();
 // The hook's cwd follows `cd`. A spec worktree made before the settings were

@@ -9,13 +9,13 @@
 // tree breaks another worker's changes or the lead's commit. The guard refuses
 // these commands and says what to do instead.
 
-import type { WorkflowConfig } from './config.ts';
+import type { Commands, PackageChecks, WorkflowConfig } from './config.ts';
 
 // The start of a command: the beginning of the line or after a separator, then
 // any environment assignments or wrappers such as `timeout 600` or `env`.
 const START =
   String.raw`(?:^|[;&|({\n]|\b(?:do|then|else)\b)\s*` +
-  String.raw`(?:(?:\w+=\S*|env|time|nice|command|timeout\s+\S+)\s+)*`;
+  String.raw`(?:(?:\w+=\S*|env(?:\s+-\S+)*|time(?:\s+-p)?|nice(?:\s+-n\s*-?\d+|\s+-\d+)?|nohup|command|timeout(?:\s+-[ks]\s*\S+|\s+-[-\w]+(?:=\S+)?)*\s+\S+)\s+)*`;
 const END = String.raw`(?=\s|$|[;&|)}])`;
 const SLEEP = new RegExp(`${START}sleep\\s+\\d`, 'm');
 const GIT_WRITE = new RegExp(
@@ -33,6 +33,34 @@ export function isWorker(agent: string | undefined): boolean {
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const isText = (value: unknown): value is string =>
   typeof value === 'string' && value.trim() !== '';
+
+/** The commands of a `Commands` value, ignoring anything malformed. */
+const list = (value: Commands | undefined): string[] =>
+  (Array.isArray(value) ? value : [value]).filter(isText).map((command) => command.trim());
+
+/** Every command of `checks.package`, whatever its form. */
+function packageCommands(value: PackageChecks | undefined): string[] {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    return Object.values(value).flatMap((commands) => list(commands));
+  }
+
+  return list(value as Commands | undefined);
+}
+
+/** How to name the package checks in a refusal. */
+function describePackage(value: PackageChecks | undefined): string {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const areas = Object.entries(value)
+      .map(([area, commands]) => `${area}: \`${list(commands).join('`, `')}\``)
+      .join('; ');
+
+    return areas ? `Run the checks of the areas you changed instead (${areas}).` : '';
+  }
+
+  const commands = list(value as Commands | undefined);
+
+  return commands.length ? `Run the package checks instead: \`${commands.join('`, `')}\`.` : '';
+}
 
 /** Quoted text is an argument, never a command: `rg 'a|git push' docs` pushes nothing. */
 const unquote = (command: string) => command.replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, '""');
@@ -69,18 +97,17 @@ export function guardWorkerCommand(
     );
   }
 
-  const checks = config.checks ?? {};
-  const gate = isText(checks.gate) ? checks.gate.trim() : undefined;
-  const pkg = isText(checks.package) ? checks.package.trim() : undefined;
-  const instead = pkg
-    ? `Run the package checks instead: \`${pkg}\`.`
-    : 'Run the checks of the package you changed instead.';
+  const checks = typeof config.checks === 'object' && config.checks !== null ? config.checks : {};
+  const instead =
+    describePackage(checks.package) || 'Run the checks of the package you changed instead.';
 
-  // The package check often starts like the gate (`npm run check -w {package}`).
-  const packageCheck = pkg !== undefined && runs(command, pkg);
+  // A package check often starts like the gate (`npm run check -w {package}`).
+  const packageCheck = packageCommands(checks.package).some((check) => runs(command, check));
 
-  if (gate && !packageCheck && runs(command, gate)) {
-    return `\`${gate}\` is the lead's gate: it checks every package. ${instead}`;
+  for (const gate of packageCheck ? [] : list(checks.gate)) {
+    if (runs(command, gate)) {
+      return `\`${gate}\` is part of the lead's gate: it checks the whole repository. ${instead}`;
+    }
   }
 
   for (const entry of Array.isArray(checks.conditional) ? checks.conditional : []) {

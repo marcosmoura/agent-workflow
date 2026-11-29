@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const hook = new URL('./claude-hook.ts', import.meta.url).pathname;
+// The built hook, run the way Claude Code runs it (hooks/hooks.json).
+const hook = new URL('../dist/claude-hook.js', import.meta.url).pathname;
 
 function repo(config?: object): string {
   const root = mkdtempSync(join(tmpdir(), 'agent-workflow-hook-'));
@@ -19,7 +20,7 @@ function repo(config?: object): string {
 }
 
 async function run(event: string, input: object, env: Record<string, string> = {}) {
-  const proc = Bun.spawn(['bun', hook, event], {
+  const proc = Bun.spawn(['node', hook, event], {
     stdin: new Blob([JSON.stringify(input)]),
     stdout: 'pipe',
     env: { ...process.env, CLAUDE_PROJECT_DIR: '', ...env },

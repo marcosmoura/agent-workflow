@@ -8,7 +8,7 @@ A lead-driven agent workflow for Claude Code and OpenCode, extracted from the Bu
 | ---------------------------------- | ------------------------------------------------------------------------------------------- |
 | `skills/workflow`                  | The lead's flow: triage, spec, work, review, finish, merge gate, worktrees, checks          |
 | `skills/write-spec`                | The spec format: layout, overview and sub-spec templates, status rules                      |
-| `skills/roadmap`                   | Scope files, task IDs, statuses, the queue, picking "the next task"                         |
+| `skills/roadmap`                   | The roadmap or backlog: layouts, task IDs, statuses, the queue, picking "the next task"     |
 | `skills/workflow-setup`            | Sets the workflow up in a repository                                                        |
 | `agents/spec-reviewer`, `reviewer` | Read-only reviews of a spec, and of finished work                                           |
 | `agents/worker`                    | Implements one sub-spec with tests; never commits                                           |
@@ -16,11 +16,11 @@ A lead-driven agent workflow for Claude Code and OpenCode, extracted from the Bu
 | Lead brief                         | A short note in the lead's context that points it to the `workflow` skill                   |
 | Worker guard                       | Refuses a worker's background commands, `sleep` polling, git writes and the repository gate |
 
-The same Markdown files serve both harnesses. Claude Code loads them as a plugin (`.claude-plugin/`, `hooks/hooks.json`); OpenCode loads `src/opencode/index.ts`, which registers the agents and skills from those files, adds the lead brief to the `build` agent, and enforces the read-only roles and the guard through permission and tool hooks.
+The same Markdown files serve both harnesses. Claude Code loads them as a plugin (`.claude-plugin/`, `hooks/hooks.json`); OpenCode loads `dist/opencode.js`, built from `src/opencode/index.ts`, which registers the agents and skills from those files, adds the lead brief to the `build` agent, and enforces the read-only roles and the guard through permission and tool hooks.
 
 ## Install
 
-Both tools install the plugin straight from [github.com/marcosmoura/agent-workflow](https://github.com/marcosmoura/agent-workflow). The hooks need [Bun](https://bun.sh).
+Both tools install the plugin straight from [github.com/marcosmoura/agent-workflow](https://github.com/marcosmoura/agent-workflow). The Claude Code hooks need Node.js; the repository ships them prebuilt in `dist/`.
 
 ### Claude Code
 
@@ -42,7 +42,18 @@ The project scope records the plugin in the repository's `.claude/settings.json`
 }
 ```
 
-Agents carry the plugin prefix: `agent-workflow:worker`. Models: `explorer` on Haiku, `worker` on Sonnet, the reviewers on Opus.
+Agents carry the plugin prefix: `agent-workflow:worker`. The plugin sets no models: subagents run on the session's model unless `.agents/workflow.json` sets them, and the lead passes them when it starts each one:
+
+```json
+{
+  "agents": {
+    "explorer": { "model": "haiku" },
+    "worker": { "model": "sonnet", "effort": "medium" },
+    "reviewer": { "model": "opus", "effort": "medium" },
+    "spec-reviewer": { "model": "opus", "effort": "medium" }
+  }
+}
+```
 
 ### OpenCode
 
@@ -62,7 +73,7 @@ Add the plugin to the repository's `.opencode/opencode.jsonc`:
 }
 ```
 
-A branch (`#main`) follows updates; a tag or commit hash pins a version. Options: `disable` (agent IDs to remove), `restrictLead` (default `false`), `lead` (the lead agent, default `build`). The plugin sets no models: set them per agent in your config (`agents.worker.model`, ...).
+A branch (`#main`) follows updates; a tag or commit hash pins a version. Options: `disable` (agent IDs to remove), `restrictLead` (default `false`), `subagents` (the repository's own subagents the lead may still start under `restrictLead`), `lead` (the lead agent, default `build`). The plugin sets no models: set them per agent in the repository's OpenCode config (`agents.worker.model`, ...).
 
 While developing the plugin, point either tool at your clone instead: `claude --plugin-dir <clone>`, or a path to the clone in `plugins`.
 
@@ -71,7 +82,7 @@ While developing the plugin, point either tool at your clone instead: `claude --
 Ask the lead to "set up the agent workflow". The `workflow-setup` skill reads the repository, asks you to confirm what it found, and writes:
 
 - `.agents/workflow.json`: the repository's settings, such as its main branch, checks, worktree setup and roadmap switch. Every key and default is in [`schema/workflow.schema.json`](schema/workflow.schema.json), and [`templates/workflow.json`](templates/workflow.json) is an example.
-- With the roadmap: `docs/roadmap/index.md` and one file per scope.
+- With the roadmap: `docs/roadmap/index.md` and one file per scope, or a single file such as `docs/backlog.md`.
 - A short `## Workflow` section in `AGENTS.md`.
 - Optionally, `.agents/roles/<agent>.md`: repository rules for one role. Each agent reads its file after its own role. A repository-specific review check, for example, goes in `.agents/roles/reviewer.md`.
 
@@ -81,5 +92,7 @@ The plugin holds the rules. The repository holds only its settings, its data (sp
 
 ```bash
 bun install
-bun run check   # tsc, bun test, claude plugin validate
+bun run check   # build, format, lint, tsc, bun test, claude plugin validate
 ```
+
+`bun run build` bundles `src/` into `dist/` as Node-compatible JavaScript. Commit `dist/` with the change: installs from GitHub run it as it is, and a test fails when it is out of date.

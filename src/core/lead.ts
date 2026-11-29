@@ -1,4 +1,4 @@
-import { CONFIG_PATH, type LoadedConfig } from './config.ts';
+import { CONFIG_PATH, type LoadedConfig, type WorkflowConfig } from './config.ts';
 
 export type Harness = 'claude' | 'opencode';
 
@@ -12,6 +12,27 @@ export function agentName(harness: Harness, agent: string): string {
 
 export function skillName(harness: Harness, skill: string): string {
   return harness === 'claude' ? `${PLUGIN}:${skill}` : skill;
+}
+
+/** In Claude Code, the model and effort the lead passes when it starts each subagent. */
+function modelLines(harness: Harness, agents: WorkflowConfig['agents']): string[] {
+  if (harness !== 'claude' || typeof agents !== 'object' || agents === null) {
+    return [];
+  }
+
+  const rows = Object.entries(agents).flatMap(([name, settings]) => {
+    const parts = [
+      typeof settings?.model === 'string' ? `\`model: "${settings.model}"\`` : undefined,
+      typeof settings?.effort === 'string' ? `\`effort: "${settings.effort}"\`` : undefined,
+    ].filter(Boolean);
+    const id = (AGENTS as readonly string[]).includes(name) ? agentName(harness, name) : name;
+
+    return parts.length ? [`  - \`${id}\`: ${parts.join(', ')}`] : [];
+  });
+
+  return rows.length
+    ? ['- When you start one of these subagents, pass these Agent tool parameters:', ...rows]
+    : [];
 }
 
 /**
@@ -40,7 +61,9 @@ export function leadBrief(harness: Harness, loaded: LoadedConfig | undefined): s
     `- Anything else, any request to run work through the workflow (whatever its size), and any request for a roadmap task ("the next task", a task ID): load the ${skill('workflow')} skill before you start, and follow it.`,
     `- Repository settings: \`${CONFIG_PATH}\`. Repository rules: \`AGENTS.md\`.`,
     `- Subagents: ${agent('spec-reviewer')}, ${agent('worker')}, ${agent('reviewer')} and ${agent('explorer')}. Subagents never start other agents and never commit.`,
-    `- Before merging a branch that has a spec, or opening a PR for it, load the ${skill('workflow')} skill and run its merge gate. Every merge into the main branch is a squash merge that preserves the original author.`,
+    `- Before merging a branch that has a spec, or opening a PR for it, load the ${skill('workflow')} skill and run its merge gate. Every merge into the main branch is a squash merge, committed with the configured git identity.`,
+    `- When subagents run in the background and report when they finish, wait by ending your turn with one line. That is waiting, not stopping: carry on when the report arrives. Never poll.`,
+    ...modelLines(harness, loaded.config.agents),
     ...(loaded.error
       ? [
           '',
