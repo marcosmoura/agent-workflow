@@ -1,7 +1,7 @@
 import { defineConfig } from 'oxfmt';
 
 export default defineConfig({
-  ignorePatterns: ['**/coverage/**', '**/dist/**', 'bun.lock'],
+  ignorePatterns: ['**/coverage/**', '**/dist/**', 'antigravity/**', 'bun.lock'],
   printWidth: 100,
   semi: true,
   singleQuote: true,

@@ -7,6 +7,13 @@ const loaded = { root: '/repo', config: {} };
 test('leadBrief names agents per harness', () => {
   expect(leadBrief('claude', loaded)).toContain('`agent-workflow:worker`');
   expect(leadBrief('opencode', loaded)).toContain('`worker`');
+  expect(leadBrief('antigravity', loaded)).toContain('`worker`');
+  expect(leadBrief('antigravity', loaded)).not.toContain('agent-workflow:');
+});
+
+test('leadBrief tells the Antigravity lead how to start subagents', () => {
+  expect(leadBrief('antigravity', loaded)).toContain('`invoke_subagent`');
+  expect(leadBrief('opencode', loaded)).not.toContain('invoke_subagent');
 });
 
 test('leadBrief points an unconfigured repository to the setup skill', () => {

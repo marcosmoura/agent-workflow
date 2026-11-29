@@ -1,0 +1,30 @@
+{
+  "$schema": "https://raw.githubusercontent.com/marcosmoura/agent-workflow/main/schema/workflow.schema.json",
+  "mainBranch": "main",
+  "roadmap": { "enabled": false },
+  "review": { "scope": "sub-spec" },
+  "agents": {
+    "explorer": { "model": "haiku" },
+    "worker": { "model": "sonnet", "effort": "medium" },
+    "reviewer": { "model": "opus", "effort": "medium" },
+    "spec-reviewer": { "model": "opus", "effort": "medium" }
+  },
+  "worktrees": {
+    "setup": ["cd {worktree} && npm install"]
+  },
+  "checks": {
+    "gate": "npm run check",
+    "package": "npm run check --workspace={package}",
+    "format": "npm run format",
+    "docsOnly": "npm run format:check",
+    "conditional": [{ "when": "user-facing behavior changed", "command": "npm run test:e2e" }]
+  },
+  "guard": {
+    "deny": [
+      {
+        "pattern": "^\\s*npm (run )?test\\s*$",
+        "reason": "no test run of every package. Run `npm run check --workspace=<your package>`."
+      }
+    ]
+  }
+}

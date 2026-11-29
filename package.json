@@ -1,7 +1,7 @@
 {
   "name": "agent-workflow",
   "version": "0.1.0",
-  "description": "A lead-driven agent workflow (triage, specs, workers, reviews, roadmap) for Claude Code and OpenCode.",
+  "description": "A lead-driven agent workflow (triage, specs, workers, reviews, roadmap) for Claude Code, OpenCode and Google Antigravity.",
   "homepage": "https://github.com/marcosmoura/agent-workflow",
   "license": "MIT",
   "author": "Marcos Moura",
@@ -13,6 +13,7 @@
     "LICENSE",
     ".claude-plugin",
     "agents",
+    "antigravity",
     "dist",
     "hooks",
     "schema",
@@ -32,8 +33,8 @@
     "lint": "oxlint",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "validate": "claude plugin validate .",
-    "check": "bun run build && bun run format:check && bun run lint && bun run typecheck && bun test && claude plugin validate ."
+    "validate": "claude plugin validate . && agy plugin validate --strict antigravity",
+    "check": "bun run build && bun run format:check && bun run lint && bun run typecheck && bun test && bun run validate"
   },
   "devDependencies": {
     "@opencode/plugin": "2.4.2",

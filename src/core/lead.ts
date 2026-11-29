@@ -1,6 +1,6 @@
 import { CONFIG_PATH, type LoadedConfig, type WorkflowConfig } from './config.ts';
 
-export type Harness = 'claude' | 'opencode';
+export type Harness = 'claude' | 'opencode' | 'antigravity';
 
 const PLUGIN = 'agent-workflow';
 
@@ -63,6 +63,11 @@ export function leadBrief(harness: Harness, loaded: LoadedConfig | undefined): s
     `- Subagents: ${agent('spec-reviewer')}, ${agent('worker')}, ${agent('reviewer')} and ${agent('explorer')}. Subagents never start other agents and never commit.`,
     `- Before merging a branch that has a spec, or opening a PR for it, load the ${skill('workflow')} skill and run its merge gate. Every merge into the main branch is a squash merge, committed with the configured git identity.`,
     `- When subagents run in the background and report when they finish, wait by ending your turn with one line. That is waiting, not stopping: carry on when the report arrives. Never poll.`,
+    ...(harness === 'antigravity'
+      ? [
+          `- Start a subagent with \`invoke_subagent\`, its name as the \`TypeName\`. Send it a follow-up with \`send_message\` to its conversation ID: it wakes with its context.`,
+        ]
+      : []),
     ...modelLines(harness, loaded.config.agents),
     ...(loaded.error
       ? [

@@ -8,7 +8,7 @@ export default defineConfig({
     es2024: true,
     node: true,
   },
-  ignorePatterns: ['**/coverage/**', '**/dist/**', '**/node_modules/**'],
+  ignorePatterns: ['**/coverage/**', '**/dist/**', 'antigravity/**', '**/node_modules/**'],
   jsPlugins: [{ name: '@stylistic', specifier: '@stylistic/eslint-plugin' }],
   plugins: ['eslint', 'typescript', 'import', 'oxc', 'unicorn', 'node', 'promise'],
   rules: {
@@ -43,8 +43,8 @@ export default defineConfig({
   },
   overrides: [
     {
-      // Claude Code reads a hook's reply from its stdout.
-      files: ['scripts/claude-hook.ts'],
+      // Claude Code and Antigravity read a hook's reply from its stdout.
+      files: ['scripts/claude-hook.ts', 'src/antigravity/hook.ts'],
       rules: { 'no-console': 'off' },
     },
   ],

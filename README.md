@@ -1,6 +1,6 @@
 # agent-workflow
 
-A lead-driven agent workflow for Claude Code and OpenCode, extracted from the Budget repository. The session you talk to is the **lead**: it sizes each request, writes a spec for substantial work and has it reviewed before you see it, builds the work inline or through one worker per sub-spec, reviews every change before it is committed, and keeps an optional roadmap of tasks in the order you set.
+A lead-driven agent workflow for Claude Code, OpenCode and Google Antigravity, extracted from the Budget repository. The session you talk to is the **lead**: it sizes each request, writes a spec for substantial work and has it reviewed before you see it, builds the work inline or through one worker per sub-spec, reviews every change before it is committed, and keeps an optional roadmap of tasks in the order you set.
 
 ## What it ships
 
@@ -16,11 +16,11 @@ A lead-driven agent workflow for Claude Code and OpenCode, extracted from the Bu
 | Lead brief                         | A short note in the lead's context that points it to the `workflow` skill                   |
 | Worker guard                       | Refuses a worker's background commands, `sleep` polling, git writes and the repository gate |
 
-The same Markdown files serve both harnesses. Claude Code loads them as a plugin (`.claude-plugin/`, `hooks/hooks.json`); OpenCode loads `dist/opencode.js`, built from `src/opencode/index.ts`, which registers the agents and skills from those files, adds the lead brief to the `build` agent, and enforces the read-only roles and the guard through permission and tool hooks.
+The same Markdown files serve both harnesses. Claude Code loads them as a plugin (`.claude-plugin/`, `hooks/hooks.json`); OpenCode loads `dist/opencode.js`, built from `src/opencode/index.ts`, which registers the agents and skills from those files, adds the lead brief to the `build` agent, and enforces the read-only roles and the guard through permission and tool hooks. Antigravity loads `antigravity/`, which `bun run build` generates from the same files: the skills, the agents in Antigravity's format (the reviewers and the explorer get no edit tools, and no agent can start another), and `hooks.json`, which runs `antigravity/scripts/hook.js` for the lead brief and the guard.
 
 ## Install
 
-Both tools install the plugin straight from [github.com/marcosmoura/agent-workflow](https://github.com/marcosmoura/agent-workflow). The Claude Code hooks need Node.js; the repository ships them prebuilt in `dist/`.
+All three tools install the plugin straight from [github.com/marcosmoura/agent-workflow](https://github.com/marcosmoura/agent-workflow). The Claude Code hooks need Node.js; the repository ships them prebuilt in `dist/`.
 
 ### Claude Code
 
@@ -82,7 +82,19 @@ Add the plugin to the repository's `.opencode/opencode.jsonc`:
 
 A branch (`#main`) follows updates; a tag or commit hash pins a version. Options: `restrictLead` (default `false`), `subagents` (the repository's own subagents the lead may still start under `restrictLead`), `lead` (the lead agent, default `build`). Turn built-in agents off in the config itself (`"disabled": true`): OpenCode applies config entries after plugins, so a plugin cannot remove an agent that any config file names.
 
-While developing the plugin, point either tool at your clone instead: `claude --plugin-dir <clone>`, or a path to the clone in `plugins`.
+### Google Antigravity
+
+Install the `antigravity/` folder of the repository, which works in the Antigravity App, CLI and IDE:
+
+```bash
+agy plugin install https://github.com/marcosmoura/agent-workflow/tree/main/antigravity
+```
+
+To enable it for one repository only, copy that folder to the repository's `.agents/plugins/agent-workflow/` instead. Install the subfolder, not the repository root: at the root, Antigravity converts the Claude Code plugin, and its hooks do not run there.
+
+Agents and skills have plain names (`worker`, `/workflow`); the lead starts subagents with `invoke_subagent`. The guard applies to any subagent named `worker`, so a repository or another plugin with its own `worker` gets it too. Subagents run on the session's model: `agents` in `.agents/workflow.json` applies only to Claude Code. Antigravity tells a hook nothing about the agent it runs for, so the hook reads the subagent's start message from the conversation folder that Antigravity passes it. If a later Antigravity version stops writing that message, the guard stops applying to workers, and subagents get the lead brief too.
+
+While developing the plugin, point each tool at your clone instead: `claude --plugin-dir <clone>`, a path to the clone in `plugins` for OpenCode, or `agy plugin install <clone>/antigravity`.
 
 ## Set up a repository
 
@@ -99,7 +111,7 @@ The plugin holds the rules. The repository holds only its settings, its data (sp
 
 ```bash
 bun install
-bun run check   # build, format, lint, tsc, bun test, claude plugin validate
+bun run check   # build, format, lint, tsc, bun test, claude and agy plugin validate
 ```
 
-`bun run build` bundles `src/` into `dist/` as Node-compatible JavaScript. Commit `dist/` with the change: installs from GitHub run it as it is, and a test fails when it is out of date.
+`bun run build` bundles `src/` into `dist/` as Node-compatible JavaScript and generates `antigravity/`. Commit both with the change: installs from GitHub run them as they are, and a test fails when either is out of date. Never edit `antigravity/` by hand.

@@ -35,11 +35,11 @@ Before you start, read `.agents/workflow.json` (the repository's settings; the k
 | `reviewer`      | Reviews finished work against its sub-spec, spec or task description          | nothing           |
 | `explorer`      | Answers one question about the code or docs, with `file:line` references      | nothing           |
 
-In Claude Code their names, and the names of the plugin's skills, carry the plugin prefix (`agent-workflow:worker`, `agent-workflow:write-spec`); in OpenCode they are plain (`worker`, `write-spec`). Use `explorer` when an answer means reading across several files and only the conclusion matters to you. Subagents never start other agents and never commit. Each one also reads `.agents/roles/<agent>.md` when it exists: the repository's additions to that role. A repository may have subagents of its own; `.agents/roles/lead.md` says when to use them.
+In Claude Code their names, and the names of the plugin's skills, carry the plugin prefix (`agent-workflow:worker`, `agent-workflow:write-spec`); in OpenCode and Antigravity they are plain (`worker`, `write-spec`). Use `explorer` when an answer means reading across several files and only the conclusion matters to you. Subagents never start other agents and never commit. Each one also reads `.agents/roles/<agent>.md` when it exists: the repository's additions to that role. A repository may have subagents of its own; `.agents/roles/lead.md` says when to use them.
 
-The plugin sets no models. In Claude Code, when `agents.<name>` sets a `model` or an `effort`, pass them as the Agent tool's `model` and `effort` parameters every time you start that subagent; without them it runs on the session's model. In OpenCode, models come from the repository's OpenCode config.
+The plugin sets no models. In Claude Code, when `agents.<name>` sets a `model` or an `effort`, pass them as the Agent tool's `model` and `effort` parameters every time you start that subagent; without them it runs on the session's model. In OpenCode, models come from the repository's OpenCode config. In Antigravity, subagents run on the session's model.
 
-To send a follow-up to a subagent that keeps its context: in Claude Code, SendMessage with its agent ID; in OpenCode, call the subagent again with its session ID. Keep each worker's ID: its fixes go back to it.
+To send a follow-up to a subagent that keeps its context: in Claude Code, SendMessage with its agent ID; in OpenCode, call the subagent again with its session ID; in Antigravity, `send_message` to its conversation ID. Keep each worker's ID: its fixes go back to it.
 
 When a subagent runs in the background and reports when it finishes, wait by ending your turn with one line that says what you are waiting for. That is waiting, not stopping: when the report arrives, carry on. Never poll a subagent or a background command.
 

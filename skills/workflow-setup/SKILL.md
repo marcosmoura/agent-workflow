@@ -31,7 +31,7 @@ In one message, with a recommendation for each:
 - whether to keep a **roadmap** (an ordered queue of tasks; recommended when the repository has several packages or a long backlog), as a folder with scopes or a single file;
 - where specs and docs live (defaults: `docs/specs`, `docs/roadmap`, `docs/index.md`, `docs/features`);
 - the most workers at once (default 3; 1 builds a spec's sub-specs one at a time);
-- which model and effort each subagent uses. The plugin sets none. In Claude Code they go in `.agents/workflow.json` under `agents.<agent>` (`model`: `sonnet`, `opus`, `haiku` or `fable`; `effort`), and the lead passes them when it starts the subagent. In OpenCode they go in `.opencode/opencode.jsonc` under `agents.<agent>.model`. Recommend a small model for `explorer`, a mid one for `worker` and the strongest for the reviewers;
+- which model and effort each subagent uses. The plugin sets none. In Claude Code they go in `.agents/workflow.json` under `agents.<agent>` (`model`: `sonnet`, `opus`, `haiku` or `fable`; `effort`), and the lead passes them when it starts the subagent. In OpenCode they go in `.opencode/opencode.jsonc` under `agents.<agent>.model`. Recommend a small model for `explorer`, a mid one for `worker` and the strongest for the reviewers. In Antigravity subagents run on the session's model, so skip this question there;
 - in OpenCode, whether to turn off the built-in `explore`, `general` and `plan` agents so the workflow's `explorer` is used and the lead is the only primary agent (`"disabled": true` under `agents.<name>` in `.opencode/opencode.jsonc`; a plugin cannot remove them, because config entries apply after plugins), and whether to let the lead start only the workflow's subagents (plugin option `restrictLead`, with the repository's own subagents in the `subagents` option).
 
 ## 3. Write
@@ -45,7 +45,7 @@ In one message, with a recommendation for each:
    ```markdown
    ## Workflow
 
-   This repository uses the agent-workflow plugin (Claude Code and OpenCode). Its settings are in
+   This repository uses the agent-workflow plugin (Claude Code, OpenCode and Antigravity). Its settings are in
    `.agents/workflow.json`. The session the user talks to is the lead: for anything beyond a question
    or a fix of a line or two, it follows the plugin's `workflow` skill.
    ```
@@ -57,4 +57,4 @@ In one message, with a recommendation for each:
 
 Validate `.agents/workflow.json` as JSON, confirm each command in it exists, and show the user the files you wrote. Recommend committing now, and commit only when the user agrees: a spec worktree is created from the main branch, so settings and role files that are not committed there never reach workers or reviewers. With Conventional Commits, use `chore(agents): set up the agent workflow`, or another scope the repository allows.
 
-The lead brief and the worker guard read the settings when a session starts. Tell the user to start a new session (in OpenCode, `/reload` also works) before using the workflow.
+The lead brief and the worker guard read the settings when a session starts. Tell the user to start a new session (in OpenCode, `/reload` also works; in Antigravity, a new conversation) before using the workflow.
