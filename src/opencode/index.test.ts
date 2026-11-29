@@ -59,7 +59,20 @@ test('opencode plugin applies active profile models and reloads on local profile
 
     let transformFn: ((editor: unknown) => void) | undefined;
     let afterHook: (() => Promise<void>) | undefined;
+    let profileCommand:
+      | {
+          name: string;
+          execute: (input: {
+            sessionID: string;
+            prompt: { text: string };
+            delivery: string;
+          }) => Promise<void>;
+        }
+      | undefined;
     let reloads = 0;
+    const switchedModels: unknown[] = [];
+    const syntheticMessages: unknown[] = [];
+    const prompts: unknown[] = [];
 
     const mockCtx = {
       location: { directory: dir },
@@ -70,9 +83,32 @@ test('opencode plugin applies active profile models and reloads on local profile
         },
         reload: async () => {
           reloads += 1;
+          runTransform();
         },
       },
       skill: { transform: async () => {} },
+      command: {
+        transform: async (
+          fn: (editor: { add: (def: NonNullable<typeof profileCommand>) => void }) => void,
+        ) => {
+          fn({
+            add: (def) => {
+              profileCommand = def;
+            },
+          });
+        },
+      },
+      session: {
+        switchModel: async (input: unknown) => {
+          switchedModels.push(input);
+        },
+        synthetic: async (input: unknown) => {
+          syntheticMessages.push(input);
+        },
+        prompt: async (input: unknown) => {
+          prompts.push(input);
+        },
+      },
       permission: { hook: async () => {} },
       tool: {
         hook: async (event: string, fn: () => Promise<void>) => {
@@ -145,6 +181,34 @@ test('opencode plugin applies active profile models and reloads on local profile
     });
     // Omitted agents fall back to OpenCode's configured default model.
     expect(second.get('reviewer')?.model).toEqual(defaultReviewerModel);
+
+    // `/profile <name>` writes .agents/workflow.local.json, reloads agents, and confirms synthetically.
+    expect(profileCommand?.name).toBe('profile');
+    await profileCommand?.execute({
+      sessionID: 'sess-1',
+      prompt: { text: 'fast' },
+      delivery: 'immediate',
+    });
+    expect(JSON.parse(readFileSync(join(dir, '.agents', 'workflow.local.json'), 'utf8'))).toEqual({
+      profile: 'fast',
+    });
+    expect(reloads).toBe(2);
+    expect(syntheticMessages).toHaveLength(1);
+
+    // `/profile` with no args delegates to the `profile` skill in the session.
+    await profileCommand?.execute({
+      sessionID: 'sess-1',
+      prompt: { text: '' },
+      delivery: 'immediate',
+    });
+    expect(prompts).toEqual([
+      {
+        sessionID: 'sess-1',
+        text: '/profile',
+        skills: [{ id: 'profile' }],
+        delivery: 'immediate',
+      },
+    ]);
   } finally {
     if (prevHome === undefined) {
       delete process.env.HOME;

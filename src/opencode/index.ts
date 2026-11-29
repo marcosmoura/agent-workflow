@@ -5,17 +5,23 @@
 // Only types are imported from `@opencode/plugin`, so the plugin loads without
 // installing its dependencies. Bun bundles it into `dist/opencode.js`.
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { Plugin } from '@opencode/plugin';
 
-import { loadConfig } from '../core/config.ts';
+import { loadConfig, LOCAL_CONFIG_PATH } from '../core/config.ts';
 import { parseFrontmatter } from '../core/frontmatter.ts';
 import { guardWorkerCommand, isWorker } from '../core/guard.ts';
 import { leadBrief } from '../core/lead.ts';
-import { parseOpenCodeModel, resolveProfile, type ResolvedProfile } from '../core/profiles.ts';
+import {
+  DEFAULT_PROFILE,
+  parseOpenCodeModel,
+  resolveProfile,
+  type ParsedOpenCodeModel,
+  type ResolvedProfile,
+} from '../core/profiles.ts';
 
 type Options = {
   /** Let the lead start only the workflow's subagents and those in `subagents`. */
@@ -114,6 +120,7 @@ export default {
       return { current, resolved };
     };
     let lastSignature = profileSignature(readState().resolved);
+    let leadModel: ParsedOpenCodeModel | undefined;
 
     await ctx.agent.transform((editor) => {
       const { current, resolved } = readState();
@@ -154,7 +161,11 @@ export default {
         });
       }
 
-      if (editor.get(lead)) {
+      const leadInfo = editor.get(lead);
+
+      leadModel = leadInfo?.model as ParsedOpenCodeModel | undefined;
+
+      if (leadInfo) {
         editor.update(lead, (info) => {
           info.instructions = withText(info.instructions, leadBrief('opencode', current), 'end');
         });
@@ -166,6 +177,53 @@ export default {
         // The editor takes plain values; the branded types only exist for type checking.
         editor.add(skill as Parameters<typeof editor.add>[0]);
       }
+    });
+
+    await ctx.command.transform((editor) => {
+      editor.add({
+        name: 'profile',
+        description: 'View or switch agent-workflow model profiles',
+        execute: async (input) => {
+          const arg = input.prompt.text.trim();
+          const { current, resolved } = readState();
+          const isValidTarget =
+            arg === DEFAULT_PROFILE || (arg.length > 0 && Object.hasOwn(resolved.profiles, arg));
+
+          if (isValidTarget && current?.root) {
+            const localPath = join(current.root, LOCAL_CONFIG_PATH);
+
+            mkdirSync(dirname(localPath), { recursive: true });
+            writeFileSync(localPath, `${JSON.stringify({ profile: arg }, null, 2)}\n`);
+            await ctx.agent.reload();
+
+            if (leadModel) {
+              try {
+                await ctx.session.switchModel({
+                  sessionID: input.sessionID,
+                  model: leadModel as never,
+                });
+              } catch {
+                // Keep the profile switch even if the active session cannot switch models.
+              }
+            }
+
+            await ctx.session.synthetic({
+              sessionID: input.sessionID,
+              text: `Switched model profile to \`${arg}\`.`,
+              resume: false,
+            });
+
+            return;
+          }
+
+          await ctx.session.prompt({
+            sessionID: input.sessionID,
+            text: arg ? `/profile ${arg}` : '/profile',
+            skills: [{ id: 'profile' as never }],
+            delivery: input.delivery,
+          });
+        },
+      });
     });
 
     // Configured permissions, including global ones, are applied after an
