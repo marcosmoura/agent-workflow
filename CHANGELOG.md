@@ -2,10 +2,9 @@
 
 ## [0.2.1](https://github.com/marcosmoura/agent-workflow/compare/v0.2.0...v0.2.1) (2026-11-29)
 
-
 ### Bug Fixes
 
-* register /profile slash command in OpenCode plugin ([b4612e1](https://github.com/marcosmoura/agent-workflow/commit/b4612e1702582708f2e6e2dfa9f52dced67c63ad))
+- register /profile slash command in OpenCode plugin ([b4612e1](https://github.com/marcosmoura/agent-workflow/commit/b4612e1702582708f2e6e2dfa9f52dced67c63ad))
 
 ## [0.2.0](https://github.com/marcosmoura/agent-workflow/compare/v0.1.0...v0.2.0) (2026-11-29)
 
