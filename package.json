@@ -1,6 +1,6 @@
 {
   "name": "agent-workflow",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A lead-driven agent workflow (triage, specs, workers, reviews, roadmap) for Claude Code, OpenCode and Google Antigravity.",
   "homepage": "https://github.com/marcosmoura/agent-workflow",
   "license": "MIT",
