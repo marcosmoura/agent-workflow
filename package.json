@@ -27,14 +27,14 @@
     ".": "./dist/opencode.js"
   },
   "scripts": {
-    "build": "bun scripts/build.ts",
+    "bundle": "bun scripts/build.ts",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "validate": "claude plugin validate . && agy plugin validate --strict antigravity",
-    "check": "bun run build && bun run format:check && bun run lint && bun run typecheck && bun test && bun run validate"
+    "check": "bun run bundle && bun run format:check && bun run lint && bun run typecheck && bun test && bun run validate"
   },
   "devDependencies": {
     "@opencode/plugin": "2.4.2",

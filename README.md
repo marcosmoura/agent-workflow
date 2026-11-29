@@ -17,7 +17,7 @@ A lead-driven agent workflow for Claude Code, OpenCode and Google Antigravity, e
 | Lead brief                         | A short note in the lead's context that points it to the `workflow` skill                   |
 | Worker guard                       | Refuses a worker's background commands, `sleep` polling, git writes and the repository gate |
 
-The same Markdown files serve both harnesses. Claude Code loads them as a plugin (`.claude-plugin/`, `hooks/hooks.json`); OpenCode loads `dist/opencode.js`, built from `src/opencode/index.ts`, which registers the agents and skills from those files, adds the lead brief to the `build` agent, and enforces the read-only roles and the guard through permission and tool hooks. Antigravity loads `antigravity/`, which `bun run build` generates from the same files: the skills, the agents in Antigravity's format (the reviewers and the explorer get no edit tools, and no agent can start another), and `hooks.json`, which runs `antigravity/scripts/hook.js` for the lead brief and the guard.
+The same Markdown files serve both harnesses. Claude Code loads them as a plugin (`.claude-plugin/`, `hooks/hooks.json`); OpenCode loads `dist/opencode.js`, built from `src/opencode/index.ts`, which registers the agents and skills from those files, adds the lead brief to the `build` agent, and enforces the read-only roles and the guard through permission and tool hooks. Antigravity loads `antigravity/`, which `bun run bundle` generates from the same files: the skills, the agents in Antigravity's format (the reviewers and the explorer get no edit tools, and no agent can start another), and `hooks.json`, which runs `antigravity/scripts/hook.js` for the lead brief and the guard.
 
 ## Install
 
@@ -157,4 +157,4 @@ bun install
 bun run check   # build, format, lint, tsc, bun test, claude and agy plugin validate
 ```
 
-`bun run build` bundles `src/` into `dist/` as Node-compatible JavaScript and generates `antigravity/`. Commit both with the change: installs from GitHub run them as they are, and a test fails when either is out of date. Never edit `antigravity/` by hand.
+`bun run bundle` bundles `src/` into `dist/` as Node-compatible JavaScript and generates `antigravity/` (the script is named `bundle`, not `build`, so `pacote` skips git-dependency preparation when OpenCode installs or updates from GitHub). Commit both with the change: installs from GitHub run them as they are, and a test fails when either is out of date. Never edit `antigravity/` by hand.
