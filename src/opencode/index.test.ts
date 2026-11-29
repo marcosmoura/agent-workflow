@@ -85,8 +85,17 @@ test('opencode plugin applies active profile models and reloads on local profile
 
     await plugin.setup(mockCtx as never);
 
+    const defaultReviewerModel = {
+      providerID: 'claude-agent',
+      id: 'opus',
+      variant: 'high',
+    };
+
     const runTransform = () => {
-      const store = new Map<string, Record<string, unknown>>([['build', {}]]);
+      const store = new Map<string, Record<string, unknown>>([
+        ['build', {}],
+        ['reviewer', { model: defaultReviewerModel }],
+      ]);
       const editor = {
         get: (id: string) => store.get(id),
         update: (id: string, fn: (info: Record<string, unknown>) => void) => {
@@ -134,7 +143,8 @@ test('opencode plugin applies active profile models and reloads on local profile
       id: 'claude-opus-4-5',
       variant: 'high',
     });
-    expect(second.get('reviewer')?.model).toBeUndefined();
+    // Omitted agents fall back to OpenCode's configured default model.
+    expect(second.get('reviewer')?.model).toEqual(defaultReviewerModel);
   } finally {
     if (prevHome === undefined) {
       delete process.env.HOME;

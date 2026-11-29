@@ -104,7 +104,7 @@
     },
     "profiles": {
       "type": "object",
-      "description": "Named model profiles defining per-harness subagent model combinations. Merged over ~/.config/agent-workflow/profiles.json. The name \"default\" is reserved.",
+      "description": "Named model profiles defining per-harness subagent model combinations. Merged over ~/.config/agent-workflow/profiles.json. Any omitted harness or agent falls back to its defaults. The name \"default\" is reserved.",
       "propertyNames": {
         "not": { "const": "default" }
       },

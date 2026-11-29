@@ -300,10 +300,19 @@ export function resolveProfile(
     };
   }
 
+  const selectedClaude = isObject(selected.claude) ? selected.claude : undefined;
+  const claude: Record<string, ClaudeAgentModel> = { ...baseClaude };
+
+  for (const [agent, entry] of Object.entries(selectedClaude ?? {})) {
+    if (isObject(entry)) {
+      claude[agent] = entry;
+    }
+  }
+
   return {
     active: requested,
     profiles,
-    claude: isObject(selected.claude) ? selected.claude : {},
+    claude,
     opencode: isObject(selected.opencode) ? selected.opencode : {},
     antigravity: isObject(selected.antigravity) ? selected.antigravity : {},
     ...(errors.length ? { error: errors.join('; ') } : {}),

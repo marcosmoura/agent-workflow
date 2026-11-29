@@ -19,6 +19,8 @@ Precedence for the active profile name: `.agents/workflow.local.json` → `.agen
 
 `"default"` is reserved and means no named profile is active: Claude Code uses `.agents/workflow.json`'s `agents` (or the session's model), OpenCode uses its own config, and Antigravity uses the session's model (`inherit`).
 
+Any harness or agent omitted from a profile automatically falls back to its defaults: in Claude Code, unspecified agents (or an omitted `claude` block) fall back to `.agents/workflow.json`'s `agents`; in OpenCode, unspecified agents fall back to `opencode.jsonc`; in Antigravity, unspecified agents fall back to the session's model (`inherit`).
+
 When a repository profile shares a name with a global profile, the repository entry merges over the global one (`description` and each harness map merged by agent name, then by field).
 
 ## Profile format

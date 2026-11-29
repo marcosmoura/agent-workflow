@@ -226,3 +226,46 @@ test('mergeProfiles ignores malformed non-object profile and harness entries', (
   });
   expect(merged.broken).toEqual({ claude: 'sonnet' as never });
 });
+
+test('resolveProfile falls back to default agents when a harness or agent is omitted from a profile', () => {
+  const root = tempDir('agent-workflow-repo-');
+  const home = tempDir('agent-workflow-home-');
+  const config: WorkflowConfig = {
+    agents: {
+      explorer: { model: 'haiku' },
+      worker: { model: 'sonnet', effort: 'medium' },
+      reviewer: { model: 'opus', effort: 'high' },
+    },
+    profiles: {
+      'opencode-only': {
+        opencode: {
+          reviewer: { model: 'google/gemini-4-neon#high' },
+        },
+      },
+      'partial-claude': {
+        claude: {
+          worker: { model: 'haiku' },
+        },
+      },
+    },
+  };
+
+  // Omitting `claude` entirely keeps every default from `config.agents`.
+  writeJson(join(root, '.agents', 'workflow.local.json'), { profile: 'opencode-only' });
+
+  const opencodeOnly = resolveProfile(root, config, { home });
+
+  expect(opencodeOnly.claude).toEqual(config.agents!);
+  expect(opencodeOnly.opencode).toEqual({ reviewer: { model: 'google/gemini-4-neon#high' } });
+
+  // Overriding one agent in `claude` keeps defaults for all other agents and replaces the overridden one.
+  writeJson(join(root, '.agents', 'workflow.local.json'), { profile: 'partial-claude' });
+
+  const partialClaude = resolveProfile(root, config, { home });
+
+  expect(partialClaude.claude).toEqual({
+    explorer: { model: 'haiku' },
+    worker: { model: 'haiku' },
+    reviewer: { model: 'opus', effort: 'high' },
+  });
+});
