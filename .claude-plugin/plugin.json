@@ -9,11 +9,5 @@
   "license": "MIT",
   "homepage": "https://github.com/marcosmoura/agent-workflow",
   "repository": "https://github.com/marcosmoura/agent-workflow",
-  "keywords": [
-    "workflow",
-    "specs",
-    "subagents",
-    "review",
-    "roadmap"
-  ]
+  "keywords": ["workflow", "specs", "subagents", "review", "roadmap"]
 }
