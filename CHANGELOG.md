@@ -1,0 +1,28 @@
+# Changelog
+
+## [0.3.0](https://github.com/marcosmoura/agent-workflow/compare/v0.2.1...v0.3.0) (2026-11-30)
+
+### Features
+
+- allow disabling worker subagents to build inline in the lead ([24b1892](https://github.com/marcosmoura/agent-workflow/commit/24b1892f476864196dc1773fd19731415962b327))
+
+## [0.2.1](https://github.com/marcosmoura/agent-workflow/compare/v0.2.0...v0.2.1) (2026-11-29)
+
+### Bug Fixes
+
+- register /profile slash command in OpenCode plugin ([b4612e1](https://github.com/marcosmoura/agent-workflow/commit/b4612e1702582708f2e6e2dfa9f52dced67c63ad))
+
+## [0.2.0](https://github.com/marcosmoura/agent-workflow/compare/v0.1.0...v0.2.0) (2026-11-29)
+
+### Features
+
+- add named model profiles and /profile skill ([cbca9bd](https://github.com/marcosmoura/agent-workflow/commit/cbca9bd127a61fa2cb300212365893a8e55b3c85))
+- add the agent-workflow plugin for Claude Code and OpenCode ([21cfef6](https://github.com/marcosmoura/agent-workflow/commit/21cfef609cf9ebfa471c5c90bb43e959ea947c57))
+- fall back to default models for omitted harnesses and agents in profiles ([807d34b](https://github.com/marcosmoura/agent-workflow/commit/807d34b544be51db77989d891eba7abbd5e3ac78))
+- support deck, stache and life-planner workflows ([23fac68](https://github.com/marcosmoura/agent-workflow/commit/23fac683e6558b128ba4f036c0a99ee1d2096d20))
+- support Google Antigravity ([e7cd8a0](https://github.com/marcosmoura/agent-workflow/commit/e7cd8a038e9a17ab4fe26856884dddd70bd48321))
+
+### Bug Fixes
+
+- rename build script to bundle so OpenCode skips git dep preparation ([ef71f68](https://github.com/marcosmoura/agent-workflow/commit/ef71f68443fbe65bdfa60178567e65e20acbb583))
+- turn off built-in OpenCode agents in config, not the plugin ([c01fcf1](https://github.com/marcosmoura/agent-workflow/commit/c01fcf1024acf927edf2972608e599b4f8440bb8))
