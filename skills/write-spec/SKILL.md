@@ -24,7 +24,7 @@ In `paths.specs` (default `docs/specs`):
   02-<sub-spec>.md
 ```
 
-A spec that is not split has one sub-spec. Split when the work will not fit one worker session. Each sub-spec can be built, tested, reviewed and committed on its own, and is one of two types:
+A spec that is not split has one sub-spec. Split when the work will not fit one focused session. Each sub-spec can be built, tested, reviewed and committed on its own, and is one of two types:
 
 - **shippable**: when it lands, the user can try something new or changed;
 - **foundation**: nothing to try yet, but the base that later shippable sub-specs build on (a model, a migration, an API, a shared component).

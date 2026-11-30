@@ -64,11 +64,16 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether the lead delegates sub-specs to worker subagents. When false, the lead builds sub-specs inline by default (the user can still override per spec or session)."
+        },
         "maxParallel": {
           "type": "integer",
           "minimum": 1,
           "default": 3,
-          "description": "Workers running at the same time. 1 builds a spec's sub-specs one at a time."
+          "description": "Workers running at the same time when workers are enabled. 1 builds a spec's sub-specs one at a time."
         }
       }
     },

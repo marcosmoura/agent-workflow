@@ -78,6 +78,49 @@ test('leadBrief applies active model profiles for Claude Code and Antigravity', 
   expect(ocBrief).not.toContain('Model: "');
 });
 
+test('leadBrief omits worker when workers.enabled is false', () => {
+  const home = emptyHome();
+  const config = {
+    workers: { enabled: false },
+    agents: {
+      worker: { model: 'sonnet', effort: 'medium' },
+      reviewer: { model: 'opus', effort: 'medium' },
+    },
+    profile: 'fast',
+    profiles: {
+      fast: {
+        claude: {
+          worker: { model: 'haiku', effort: 'low' },
+          reviewer: { model: 'sonnet', effort: 'medium' },
+        },
+        antigravity: {
+          worker: { model: 'flash' as const },
+          reviewer: { model: 'pro' as const },
+        },
+      },
+    },
+  };
+
+  const claudeBrief = leadBrief('claude', { root: '/repo', config }, { home });
+
+  expect(claudeBrief).toContain(
+    'Subagents: `agent-workflow:spec-reviewer`, `agent-workflow:reviewer` and `agent-workflow:explorer`.',
+  );
+  expect(claudeBrief).not.toContain('agent-workflow:worker');
+  expect(claudeBrief).toContain('`agent-workflow:reviewer`: `model: "sonnet"`, `effort: "medium"`');
+
+  const agyBrief = leadBrief('antigravity', { root: '/repo', config }, { home });
+
+  expect(agyBrief).toContain('Subagents: `spec-reviewer`, `reviewer` and `explorer`.');
+  expect(agyBrief).not.toContain('`worker`');
+  expect(agyBrief).toContain('`reviewer`: `Model: "pro"`');
+
+  const ocBrief = leadBrief('opencode', { root: '/repo', config }, { home });
+
+  expect(ocBrief).toContain('Subagents: `spec-reviewer`, `reviewer` and `explorer`.');
+  expect(ocBrief).not.toContain('`worker`');
+});
+
 test('leadBrief reports invalid settings and profile warnings', () => {
   const home = emptyHome();
 

@@ -40,7 +40,7 @@ export type WorkflowConfig = {
   };
   roadmap?: { enabled?: boolean; specKey?: string };
   sizing?: { simpleTaskTokens?: number };
-  workers?: { maxParallel?: number };
+  workers?: { enabled?: boolean; maxParallel?: number };
   review?: { scope?: 'sub-spec' | 'branch' };
   agents?: Record<string, ClaudeAgentModel>;
   profile?: string;

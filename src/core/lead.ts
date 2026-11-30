@@ -21,9 +21,17 @@ export function skillName(harness: Harness, skill: string): string {
 }
 
 /** Subagent model parameters the lead passes when it starts each subagent. */
-function modelLines(harness: Harness, resolved: ResolvedProfile): string[] {
+function modelLines(
+  harness: Harness,
+  resolved: ResolvedProfile,
+  workersEnabled: boolean,
+): string[] {
   if (harness === 'claude') {
     const rows = Object.entries(resolved.claude).flatMap(([name, settings]) => {
+      if (!workersEnabled && name === 'worker') {
+        return [];
+      }
+
       const parts = [
         typeof settings?.model === 'string' ? `\`model: "${settings.model}"\`` : undefined,
         typeof settings?.effort === 'string' ? `\`effort: "${settings.effort}"\`` : undefined,
@@ -40,7 +48,7 @@ function modelLines(harness: Harness, resolved: ResolvedProfile): string[] {
 
   if (harness === 'antigravity') {
     const rows = Object.entries(resolved.antigravity).flatMap(([name, settings]) => {
-      if (!isAntigravityModel(settings?.model)) {
+      if ((!workersEnabled && name === 'worker') || !isAntigravityModel(settings?.model)) {
         return [];
       }
 
@@ -82,6 +90,10 @@ export function leadBrief(
   const resolved = resolveProfile(loaded.root, loaded.config, options);
   const hasProfiles =
     resolved.active !== DEFAULT_PROFILE || Object.keys(resolved.profiles).length > 0;
+  const workersEnabled = loaded.config.workers?.enabled !== false;
+  const subagents = workersEnabled
+    ? `${agent('spec-reviewer')}, ${agent('worker')}, ${agent('reviewer')} and ${agent('explorer')}`
+    : `${agent('spec-reviewer')}, ${agent('reviewer')} and ${agent('explorer')}`;
 
   return [
     '# agent-workflow',
@@ -91,7 +103,7 @@ export function leadBrief(
     `- A question, an explanation or a fix of a line or two: just do it, unless the user asks for the workflow.`,
     `- Anything else, any request to run work through the workflow (whatever its size), and any request for a roadmap task ("the next task", a task ID): load the ${skill('workflow')} skill before you start, and follow it.`,
     `- Repository settings: \`${CONFIG_PATH}\`. Repository rules: \`AGENTS.md\`.`,
-    `- Subagents: ${agent('spec-reviewer')}, ${agent('worker')}, ${agent('reviewer')} and ${agent('explorer')}. Subagents never start other agents and never commit.`,
+    `- Subagents: ${subagents}. Subagents never start other agents and never commit.`,
     `- Before merging a branch that has a spec, or opening a PR for it, load the ${skill('workflow')} skill and run its merge gate. Every merge into the main branch is a squash merge, committed with the configured git identity.`,
     `- When subagents run in the background and report when they finish, wait by ending your turn with one line. That is waiting, not stopping: carry on when the report arrives. Never poll.`,
     ...(harness === 'antigravity'
@@ -104,7 +116,7 @@ export function leadBrief(
           `- Active model profile: \`${resolved.active}\`. Use the ${skill('profile')} skill (\`/${skillName(harness, 'profile')}\`) to view or switch model profiles on the fly.`,
         ]
       : []),
-    ...modelLines(harness, resolved),
+    ...modelLines(harness, resolved, workersEnabled),
     ...(loaded.error
       ? [
           '',

@@ -4,18 +4,18 @@ A lead-driven agent workflow for Claude Code, OpenCode and Google Antigravity, e
 
 ## What it ships
 
-| Part                               | What it does                                                                                |
-| ---------------------------------- | ------------------------------------------------------------------------------------------- |
-| `skills/workflow`                  | The lead's flow: triage, spec, work, review, finish, merge gate, worktrees, checks          |
-| `skills/write-spec`                | The spec format: layout, overview and sub-spec templates, status rules                      |
-| `skills/roadmap`                   | The roadmap or backlog: layouts, task IDs, statuses, the queue, picking "the next task"     |
-| `skills/workflow-setup`            | Sets the workflow up in a repository                                                        |
-| `skills/profile`                   | View, switch, create or edit named model profiles on the fly (`/profile`)                   |
-| `agents/spec-reviewer`, `reviewer` | Read-only reviews of a spec, and of finished work                                           |
-| `agents/worker`                    | Implements one sub-spec with tests; never commits                                           |
-| `agents/explorer`                  | Read-only answers with `file:line` references                                               |
-| Lead brief                         | A short note in the lead's context that points it to the `workflow` skill                   |
-| Worker guard                       | Refuses a worker's background commands, `sleep` polling, git writes and the repository gate |
+| Part                               | What it does                                                                                                           |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `skills/workflow`                  | The lead's flow: triage, spec, work, review, finish, merge gate, worktrees, checks                                     |
+| `skills/write-spec`                | The spec format: layout, overview and sub-spec templates, status rules                                                 |
+| `skills/roadmap`                   | The roadmap or backlog: layouts, task IDs, statuses, the queue, picking "the next task"                                |
+| `skills/workflow-setup`            | Sets the workflow up in a repository                                                                                   |
+| `skills/profile`                   | View, switch, create or edit named model profiles on the fly (`/profile`)                                              |
+| `agents/spec-reviewer`, `reviewer` | Read-only reviews of a spec, and of finished work                                                                      |
+| `agents/worker`                    | Implements one sub-spec with tests; never commits (optional: set `workers.enabled: false` to build inline in the lead) |
+| `agents/explorer`                  | Read-only answers with `file:line` references                                                                          |
+| Lead brief                         | A short note in the lead's context that points it to the `workflow` skill                                              |
+| Worker guard                       | Refuses a worker's background commands, `sleep` polling, git writes and the repository gate                            |
 
 The same Markdown files serve both harnesses. Claude Code loads them as a plugin (`.claude-plugin/`, `hooks/hooks.json`); OpenCode loads `dist/opencode.js`, built from `src/opencode/index.ts`, which registers the agents and skills from those files, adds the lead brief to the `build` agent, and enforces the read-only roles and the guard through permission and tool hooks. Antigravity loads `antigravity/`, which `bun run bundle` generates from the same files: the skills, the agents in Antigravity's format (the reviewers and the explorer get no edit tools, and no agent can start another), and `hooks.json`, which runs `antigravity/scripts/hook.js` for the lead brief and the guard.
 
