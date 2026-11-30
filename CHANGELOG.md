@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.0](https://github.com/marcosmoura/agent-workflow/compare/v0.2.1...v0.3.0) (2026-11-30)
+
+### Features
+
+- allow disabling worker subagents to build inline in the lead ([24b1892](https://github.com/marcosmoura/agent-workflow/commit/24b1892f476864196dc1773fd19731415962b327))
+
 ## [0.2.1](https://github.com/marcosmoura/agent-workflow/compare/v0.2.0...v0.2.1) (2026-11-29)
 
 ### Bug Fixes
