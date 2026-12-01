@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - 'package.json'
+      - '.claude-plugin/marketplace.json'
       - '.claude-plugin/plugin.json'
       - 'scripts/build.ts'
       - '.github/workflows/release.yml'
@@ -61,6 +62,9 @@ jobs:
       - name: Package release tarball
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
+          tmp="$(mktemp)"
+          jq '.plugins |= map(if .name == "agent-workflow" then .source = "./" else . end)' .claude-plugin/marketplace.json > "$tmp"
+          mv "$tmp" .claude-plugin/marketplace.json
           mkdir -p out
           name="agent-workflow-v$VERSION"
           tar -czf "out/$name.tar.gz" LICENSE README.md package.json .claude-plugin agents antigravity dist hooks schema skills templates
@@ -95,6 +99,13 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # On `main`, marketplace.json points at the `release` branch because `dist/`
+          # is not committed there. On the prebuilt `release` branch and tags, point at
+          # `./` so pinned tags (e.g. `release-v0.3.0`) install their own bundled files.
+          tmp="$(mktemp)"
+          jq '.plugins |= map(if .name == "agent-workflow" then .source = "./" else . end)' .claude-plugin/marketplace.json > "$tmp"
+          mv "$tmp" .claude-plugin/marketplace.json
 
           git checkout --orphan release
           git add -A

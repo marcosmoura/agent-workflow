@@ -7,7 +7,11 @@
   "plugins": [
     {
       "name": "agent-workflow",
-      "source": "./",
+      "source": {
+        "source": "github",
+        "repo": "marcosmoura/agent-workflow",
+        "ref": "release"
+      },
       "description": "A lead-driven workflow: triage, specs reviewed before approval, workers per sub-spec, a review of every change, an optional roadmap."
     }
   ]
