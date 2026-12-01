@@ -73,7 +73,7 @@ Per-harness values:
    - **Apply immediately for the rest of this session**:
      - **Claude Code**: pass the active `claude` `model` and `effort` parameters on every subsequent `Agent` tool call.
      - **Antigravity**: pass the active `antigravity` `Model` parameter on every subsequent `invoke_subagent` call.
-     - **OpenCode**: the plugin detects the change to `.agents/workflow.local.json` automatically and reloads agent models immediately for subsequent subagent calls.
+     - **OpenCode**: the plugin detects the change to `.agents/workflow.local.json` automatically and reloads agent models immediately for subsequent subagent calls. A subagent resumed by its session ID moves to its agent's new model before it runs.
    - Reply concisely confirming the active profile and its effective subagent models for the current harness.
 4. **Create or edit a profile**:
    - Ask whether to save it globally (`~/.config/agent-workflow/profiles.json`, available in every repository) or in this repository (`.agents/workflow.json` under `profiles`).

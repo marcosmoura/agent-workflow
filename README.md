@@ -139,7 +139,7 @@ Define named combinations of subagent models per harness and switch between them
 - `/profile <name>` — switch to `<name>` immediately in the current session (and persist locally in `.agents/workflow.local.json`)
 - `/profile default` — restore base settings (`.agents/workflow.json`'s `agents` in Claude Code, OpenCode's own config, or `inherit` in Antigravity)
 
-Any harness or agent omitted from a profile automatically falls back to its defaults (`.agents/workflow.json`'s `agents` in Claude Code, `opencode.jsonc` in OpenCode, and `inherit` in Antigravity). In OpenCode, the plugin applies the active profile's `opencode` models directly to agents and reloads them automatically when `.agents/workflow.local.json` changes.
+Any harness or agent omitted from a profile automatically falls back to its defaults (`.agents/workflow.json`'s `agents` in Claude Code, `opencode.jsonc` in OpenCode, and `inherit` in Antigravity). In OpenCode, the plugin applies the active profile's `opencode` models directly to agents and reloads them automatically when `.agents/workflow.local.json` changes; a subagent resumed by its session ID is moved to its agent's current model before it runs.
 
 ## Set up a repository
 

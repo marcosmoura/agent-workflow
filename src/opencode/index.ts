@@ -105,6 +105,10 @@ function profileSignature(resolved: ResolvedProfile): string {
   });
 }
 
+function sameModel(a: ParsedOpenCodeModel | undefined, b: ParsedOpenCodeModel): boolean {
+  return a?.providerID === b.providerID && a.id === b.id && a.variant === b.variant;
+}
+
 export default {
   id: 'agent-workflow',
   async setup(ctx) {
@@ -120,7 +124,41 @@ export default {
       return { current, resolved };
     };
     let lastSignature = profileSignature(readState().resolved);
-    let leadModel: ParsedOpenCodeModel | undefined;
+
+    // Reloads agent models when the active profile changed since the last reload.
+    const syncProfile = async (): Promise<boolean> => {
+      const nextSignature = profileSignature(readState().resolved);
+
+      if (nextSignature === lastSignature) {
+        return false;
+      }
+
+      await ctx.agent.reload();
+      lastSignature = nextSignature;
+
+      return true;
+    };
+
+    // Reading the agent rebuilds the registry, so this reflects the latest reload.
+    const agentModel = async (agentID: string) => {
+      const { data } = await ctx.agent.get({ agentID: agentID as never });
+
+      return data.model as ParsedOpenCodeModel | undefined;
+    };
+
+    // A session keeps the model it was created or last switched with, so moving
+    // an agent to another profile's model does not reach its existing sessions.
+    const syncSession = async (sessionID: string, model: ParsedOpenCodeModel | undefined) => {
+      if (!model) {
+        return;
+      }
+
+      const session = await ctx.session.get({ sessionID: sessionID as never });
+
+      if (!sameModel(session.model as ParsedOpenCodeModel | undefined, model)) {
+        await ctx.session.switchModel({ sessionID: sessionID as never, model: model as never });
+      }
+    };
 
     await ctx.agent.transform((editor) => {
       const { current, resolved } = readState();
@@ -161,11 +199,7 @@ export default {
         });
       }
 
-      const leadInfo = editor.get(lead);
-
-      leadModel = leadInfo?.model as ParsedOpenCodeModel | undefined;
-
-      if (leadInfo) {
+      if (editor.get(lead)) {
         editor.update(lead, (info) => {
           info.instructions = withText(info.instructions, leadBrief('opencode', current), 'end');
         });
@@ -195,16 +229,12 @@ export default {
             mkdirSync(dirname(localPath), { recursive: true });
             writeFileSync(localPath, `${JSON.stringify({ profile: arg }, null, 2)}\n`);
             await ctx.agent.reload();
+            lastSignature = profileSignature(readState().resolved);
 
-            if (leadModel) {
-              try {
-                await ctx.session.switchModel({
-                  sessionID: input.sessionID,
-                  model: leadModel as never,
-                });
-              } catch {
-                // Keep the profile switch even if the active session cannot switch models.
-              }
+            try {
+              await syncSession(input.sessionID, await agentModel(lead));
+            } catch {
+              // Keep the profile switch even if the active session cannot switch models.
             }
 
             await ctx.session.synthetic({
@@ -301,14 +331,43 @@ export default {
       }
     });
 
-    // Reload agent models immediately when a tool call switches the active profile.
-    await ctx.tool.hook('execute.after', async () => {
-      try {
-        const nextSignature = profileSignature(readState().resolved);
+    // Before the lead starts or resumes a subagent, pick up a profile changed
+    // outside a tool call and move a resumed subagent's session to the agent's
+    // current model (or the lead's, when the agent has none).
+    await ctx.tool.hook('execute.before', async (event) => {
+      if (event.tool !== 'subagent') {
+        return;
+      }
 
-        if (nextSignature !== lastSignature) {
-          await ctx.agent.reload();
-          lastSignature = nextSignature;
+      const input = (event.input ?? {}) as { agent?: string; sessionID?: string; model?: string };
+
+      try {
+        await syncProfile();
+
+        if (!input.sessionID || input.model) {
+          return;
+        }
+
+        const child = await ctx.session.get({ sessionID: input.sessionID as never });
+        const agentID = child.agent ?? input.agent;
+        const model =
+          (agentID ? await agentModel(agentID) : undefined) ??
+          ((await ctx.session.get({ sessionID: event.sessionID })).model as
+            | ParsedOpenCodeModel
+            | undefined);
+
+        await syncSession(input.sessionID, model);
+      } catch {
+        // Never block a subagent call over a profile sync.
+      }
+    });
+
+    // Reload agent models immediately when a tool call switches the active
+    // profile, and move the calling session to its agent's new model.
+    await ctx.tool.hook('execute.after', async (event) => {
+      try {
+        if (await syncProfile()) {
+          await syncSession(event.sessionID, await agentModel(event.agent));
         }
       } catch {
         // Never disrupt a tool call if profile files are mid-edit.
