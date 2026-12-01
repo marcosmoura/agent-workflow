@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/marcosmoura/agent-workflow/compare/v0.3.0...v0.3.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* point main marketplace.json plugin source at release branch ([e74051b](https://github.com/marcosmoura/agent-workflow/commit/e74051bdb310598a34f460a371d8ee8b7363647c))
+
 ## [0.3.0](https://github.com/marcosmoura/agent-workflow/compare/v0.2.1...v0.3.0) (2026-11-30)
 
 ### Features
