@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.2](https://github.com/marcosmoura/agent-workflow/compare/v0.3.1...v0.3.2) (2026-12-01)
+
+### Bug Fixes
+
+- move resumed OpenCode subagent sessions to the active profile's model ([f29849b](https://github.com/marcosmoura/agent-workflow/commit/f29849bdf9fe1f618301e1f59ff8baede5f0c9d3))
+
 ## [0.3.1](https://github.com/marcosmoura/agent-workflow/compare/v0.3.0...v0.3.1) (2026-12-01)
 
 ### Bug Fixes
