@@ -1,0 +1,47 @@
+{
+  "name": "agent-workflow",
+  "version": "0.3.1",
+  "description": "A lead-driven agent workflow (triage, specs, workers, reviews, roadmap) for Claude Code, OpenCode and Google Antigravity.",
+  "homepage": "https://github.com/marcosmoura/agent-workflow",
+  "license": "MIT",
+  "author": "Marcos Moura",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/marcosmoura/agent-workflow.git"
+  },
+  "files": [
+    "LICENSE",
+    ".claude-plugin",
+    "agents",
+    "antigravity",
+    "dist",
+    "hooks",
+    "schema",
+    "scripts",
+    "skills",
+    "src",
+    "templates"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./dist/opencode.js"
+  },
+  "scripts": {
+    "bundle": "bun scripts/build.ts",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "lint": "oxlint",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "validate": "claude plugin validate . && agy plugin validate --strict antigravity",
+    "check": "bun run bundle && bun run format:check && bun run lint && bun run typecheck && bun test && bun run validate"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "2.4.2",
+    "@stylistic/eslint-plugin": "6.0.1",
+    "@types/bun": "1.4.5",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "typescript": "7.0.2"
+  }
+}
