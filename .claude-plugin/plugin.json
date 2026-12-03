@@ -1,7 +1,7 @@
 {
   "name": "agent-workflow",
   "displayName": "Agent Workflow",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "A lead-driven workflow: triage, specs reviewed before approval, workers per sub-spec, a review of every change, an optional roadmap.",
   "author": {
     "name": "Marcos Moura"
@@ -9,5 +9,11 @@
   "license": "MIT",
   "homepage": "https://github.com/marcosmoura/agent-workflow",
   "repository": "https://github.com/marcosmoura/agent-workflow",
-  "keywords": ["workflow", "specs", "subagents", "review", "roadmap"]
+  "keywords": [
+    "workflow",
+    "specs",
+    "subagents",
+    "review",
+    "roadmap"
+  ]
 }

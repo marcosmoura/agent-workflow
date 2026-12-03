@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.3](https://github.com/marcosmoura/agent-workflow/compare/v0.3.2...v0.3.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* refuse the gate when a worker chains it after a package check ([ee3f25d](https://github.com/marcosmoura/agent-workflow/commit/ee3f25d7f3b206272ae43d300f8b19f29fd39d6e))
+
 ## [0.3.2](https://github.com/marcosmoura/agent-workflow/compare/v0.3.1...v0.3.2) (2026-12-01)
 
 ### Bug Fixes
