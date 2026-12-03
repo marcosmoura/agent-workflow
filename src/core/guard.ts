@@ -65,16 +65,23 @@ function describePackage(value: PackageChecks | undefined): string {
 /** Quoted text is an argument, never a command: `rg 'a|git push' docs` pushes nothing. */
 const unquote = (command: string) => command.replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, '""');
 
-/** Whether `command` runs `check` as one of its commands. `{package}` stands for one word. */
-function runs(command: string, check: string): boolean {
+/** Matches `check` run as one of a command's commands. `{package}` stands for one word, never a separator. */
+function matcher(check: string, flags: string): RegExp {
   const words = check
     .trim()
     .split(/\s+/)
-    .map((word) => escape(word).replaceAll('\\{package\\}', '\\S+'))
+    .map((word) => escape(word).replaceAll('\\{package\\}', '[^\\s;&|()]+'))
     .join('\\s+');
 
-  return new RegExp(`${START}${words}${END}`, 'm').test(command);
+  return new RegExp(`(${START})${words}${END}`, flags);
 }
+
+/** Whether `command` runs `check` as one of its commands. */
+const runs = (command: string, check: string): boolean => matcher(check, 'm').test(command);
+
+/** `command` with every run of `check` replaced by a no-op `:`. */
+const remove = (command: string, check: string): string =>
+  command.replace(matcher(check, 'gm'), '$1:');
 
 /** Returns the reason to refuse the command, or undefined to let it run. */
 export function guardWorkerCommand(
@@ -101,11 +108,12 @@ export function guardWorkerCommand(
   const instead =
     describePackage(checks.package) || 'Run the checks of the package you changed instead.';
 
-  // A package check often starts like the gate (`npm run check -w {package}`).
-  const packageCheck = packageCommands(checks.package).some((check) => runs(command, check));
+  // A package check often starts like the gate (`npm run check -w {package}`), so take the
+  // package checks out before looking for the gate in the rest of the command.
+  const rest = packageCommands(checks.package).reduce(remove, command);
 
-  for (const gate of packageCheck ? [] : list(checks.gate)) {
-    if (runs(command, gate)) {
+  for (const gate of list(checks.gate)) {
+    if (runs(rest, gate)) {
       return `\`${gate}\` is part of the lead's gate: it checks the whole repository. ${instead}`;
     }
   }

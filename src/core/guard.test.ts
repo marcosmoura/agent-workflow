@@ -25,6 +25,24 @@ describe('guardWorkerCommand', () => {
     expect(guardWorkerCommand('npm run check', false, template)).toContain('gate');
   });
 
+  test('refuses the gate chained after a package check', () => {
+    for (const command of [
+      'npm run check --workspace=web && npm run check',
+      'npm run check --workspace=web; npm run check 2>&1',
+      'npm run check && npm run check --workspace=web',
+    ]) {
+      expect(guardWorkerCommand(command, false, template)).toContain('gate');
+    }
+
+    expect(
+      guardWorkerCommand(
+        'npm run check --workspace=web && npm run check --workspace=api',
+        false,
+        template,
+      ),
+    ).toBeUndefined();
+  });
+
   test('refuses every command of a gate list and lets area checks run', () => {
     const areas: WorkflowConfig = {
       checks: {
