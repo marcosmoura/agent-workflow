@@ -91,6 +91,10 @@ writeFileSync(
           matcher: 'run_command',
           hooks: [{ type: 'command', command: 'node ./scripts/hook.js pre-tool-use' }],
         },
+        {
+          matcher: 'invoke_subagent',
+          hooks: [{ type: 'command', command: 'node ./scripts/hook.js pre-tool-use' }],
+        },
       ],
     },
   }),

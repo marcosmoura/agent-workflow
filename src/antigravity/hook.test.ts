@@ -148,6 +148,13 @@ test('pre-tool-use falls back to the workspace when the worktree has no settings
   expect((await run('pre-tool-use', input)).out.decision).toBe('deny');
 });
 
+const subagentCall = (cwd: string, TypeName: string, extra = {}) => ({
+  cwd,
+  workspacePaths: [cwd],
+  artifactDirectoryPath: conversation(),
+  toolCall: { name: 'invoke_subagent', args: { TypeName, Prompt: 'Do it', Role: 'Helper', ...extra } },
+});
+
 test('pre-tool-use treats input without a workspace as an unconfigured repository', async () => {
   const input = {
     artifactDirectoryPath: conversation('worker'),
@@ -155,4 +162,58 @@ test('pre-tool-use treats input without a workspace as an unconfigured repositor
   };
 
   expect((await run('pre-tool-use', input)).out).toEqual({ decision: 'allow' });
+});
+
+test('pre-tool-use applies active Antigravity model profile to invoke_subagent', async () => {
+  const cwd = repo({
+    ...config,
+    profile: 'fast',
+    profiles: {
+      fast: {
+        antigravity: {
+          explorer: { model: 'flash_lite' },
+          worker: { model: 'flash' },
+        },
+      },
+      thorough: {
+        antigravity: {
+          explorer: { model: 'flash' },
+          worker: { model: 'pro' },
+        },
+      },
+    },
+  });
+
+  // Applies repo default profile when Model is omitted or differs.
+  expect((await run('pre-tool-use', subagentCall(cwd, 'explorer'))).out).toEqual({
+    decision: 'allow',
+    overwrite: { Model: 'flash_lite' },
+  });
+  expect((await run('pre-tool-use', subagentCall(cwd, 'worker', { Model: 'pro' }))).out).toEqual({
+    decision: 'allow',
+    overwrite: { Model: 'flash' },
+  });
+
+  // Does not overwrite when Model already matches.
+  expect((await run('pre-tool-use', subagentCall(cwd, 'worker', { Model: 'flash' }))).out).toEqual({
+    decision: 'allow',
+  });
+
+  // Leaves unconfigured agents and unconfigured repos untouched.
+  expect((await run('pre-tool-use', subagentCall(cwd, 'reviewer'))).out).toEqual({
+    decision: 'allow',
+  });
+  expect((await run('pre-tool-use', subagentCall(repo(), 'explorer'))).out).toEqual({
+    decision: 'allow',
+  });
+
+  // Picks up local profile switches immediately.
+  writeFileSync(
+    join(cwd, '.agents', 'workflow.local.json'),
+    JSON.stringify({ profile: 'thorough' }),
+  );
+  expect((await run('pre-tool-use', subagentCall(cwd, 'worker'))).out).toEqual({
+    decision: 'allow',
+    overwrite: { Model: 'pro' },
+  });
 });

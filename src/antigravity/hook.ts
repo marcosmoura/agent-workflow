@@ -2,8 +2,9 @@
 //
 //   session-start  Adds the lead brief to the main agent's conversation.
 //   pre-tool-use   Applies the worker shell guard to `run_command` calls of
-//                  the plugin's worker in a configured repository; every other
-//                  agent passes through.
+//                  the plugin's worker in a configured repository, and applies
+//                  the active model profile's `Model` to `invoke_subagent`
+//                  calls; every other call passes through.
 //
 // Hook payloads do not name the agent. A subagent's conversation starts with
 // the parent's `invoke_subagent` message, which Antigravity records in the
@@ -18,12 +19,16 @@ import { join } from 'node:path';
 import { loadConfig } from '../core/config.ts';
 import { guardWorkerCommand } from '../core/guard.ts';
 import { leadBrief } from '../core/lead.ts';
+import { isAntigravityModel, resolveProfile } from '../core/profiles.ts';
 
 type HookInput = {
   cwd?: string;
   workspacePaths?: string[];
   artifactDirectoryPath?: string;
-  toolCall?: { name?: string; args?: { CommandLine?: string; RunPersistent?: boolean } };
+  toolCall?: {
+    name?: string;
+    args?: { CommandLine?: string; RunPersistent?: boolean; TypeName?: string; Model?: string };
+  };
 };
 
 type Message = {
@@ -97,6 +102,21 @@ if (event === 'session-start') {
 }
 
 if (event === 'pre-tool-use') {
+  if (input.toolCall?.name === 'invoke_subagent') {
+    const typeName = input.toolCall.args?.TypeName;
+
+    if (loaded && typeof typeName === 'string' && typeName) {
+      const resolved = resolveProfile(loaded.root, loaded.config);
+      const model = resolved.antigravity[typeName]?.model;
+
+      if (isAntigravityModel(model) && input.toolCall.args?.Model !== model) {
+        reply({ decision: 'allow', overwrite: { Model: model } });
+      }
+    }
+
+    reply({ decision: 'allow' });
+  }
+
   // `allow` hands the call on to the next hook and the user's permissions.
   if (agent !== 'worker' || !loaded || input.toolCall?.name !== 'run_command') {
     reply({ decision: 'allow' });
