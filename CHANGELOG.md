@@ -2,11 +2,10 @@
 
 ## [0.3.3](https://github.com/marcosmoura/agent-workflow/compare/v0.3.2...v0.3.3) (2026-12-05)
 
-
 ### Bug Fixes
 
-* apply the active model profile to Antigravity invoke_subagent calls ([7cdc2e2](https://github.com/marcosmoura/agent-workflow/commit/7cdc2e2c13f1db99c10560ab6bb179eee3f42735))
-* refuse the gate when a worker chains it after a package check ([ee3f25d](https://github.com/marcosmoura/agent-workflow/commit/ee3f25d7f3b206272ae43d300f8b19f29fd39d6e))
+- apply the active model profile to Antigravity invoke_subagent calls ([7cdc2e2](https://github.com/marcosmoura/agent-workflow/commit/7cdc2e2c13f1db99c10560ab6bb179eee3f42735))
+- refuse the gate when a worker chains it after a package check ([ee3f25d](https://github.com/marcosmoura/agent-workflow/commit/ee3f25d7f3b206272ae43d300f8b19f29fd39d6e))
 
 ## [0.3.2](https://github.com/marcosmoura/agent-workflow/compare/v0.3.1...v0.3.2) (2026-12-01)
 
